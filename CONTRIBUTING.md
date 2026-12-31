@@ -39,6 +39,38 @@ node tests/browser/web.mjs
 If you change the ffmpeg filter graph on purpose, run `UPDATE_SNAPSHOTS=1 cargo test` and review the difference
 in `tests/snapshots`. The browser test compares exported video with the canvas pixel by pixel.
 
+## Versions
+
+Every change that someone using OpenCarousel can notice is written down in [`CHANGELOG.md`](CHANGELOG.md), in the
+same pull request and in words for people who don't read code. The website's start page shows that file, and merging
+to `main` publishes the website, so a version is out the moment it is merged.
+
+The website and the desktop app share one number, `0.MINOR.PATCH`:
+
+- **MINOR** goes up when the editor can do something new, or works somewhere it didn't. PATCH starts again at 0.
+- **PATCH** goes up when things were only fixed or polished, the website's own pages included.
+- Nothing to notice, such as tests, refactoring or docs: no version and no entry.
+- 1.0.0 is for when the project file is promised to stay readable by every later version.
+
+To add a version, put it at the top of `CHANGELOG.md` and set the same number in `Cargo.toml`, then run
+`cargo check` so `Cargo.lock` follows:
+
+```md
+## 0.6.0 - 2027-01-15
+
+One sentence that sums it up.
+
+### New
+- What can be done now. Start with “Online,” if it is only about the website.
+
+### Improved
+### Fixed
+```
+
+Leave out the headings with nothing under them. `node site/build.mjs` stops if the file has a line it can't read,
+if the versions aren't newest first, or if `Cargo.toml` has another number. A tag such as `v0.6.0` on top of that
+builds the desktop app for the Releases page.
+
 ## Ground rules
 
 - **Local only.** No network requests, no telemetry. The hosted build loads its own files and nothing else, and

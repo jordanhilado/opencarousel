@@ -13,6 +13,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { launch } from './cdp.mjs';
+import { parse } from '../../site/changelog.mjs';
 
 const root = new URL('../../', import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1');
 const server = spawn(process.execPath, [join(root, 'site/serve.mjs'), '--port', '7991'], { stdio: ['ignore', 'pipe', 'inherit'] });
@@ -113,6 +114,18 @@ try {
       }, Buffer.from(await jpeg.arrayBuffer()).toString('base64'));
       assert.deepEqual(size, [Number(tag('og:image:width')), Number(tag('og:image:height'))]);
     }
+    // The page lists the versions as CHANGELOG.md has them, and the newest is the one Cargo builds.
+    const versions = parse(readFileSync(join(root, 'CHANGELOG.md'), 'utf8'));
+    assert.equal(versions[0].number, readFileSync(join(root, 'Cargo.toml'), 'utf8').match(/^version = "(.+)"$/m)[1]);
+    const entry = (number, date, rest = 'Sums it up.\n\n### Fixed\n- A thing\n  that went on.\n') => `## ${number} - ${date}\n\n${rest}\n`;
+    assert.deepEqual(parse(`# Changelog\n\nAbout it.\n\n${entry('0.2.0', '2026-01-02')}${entry('0.1.9', '2026-01-02')}`).map((v) => [v.number, v.groups[0].items]),
+      [['0.2.0', ['A thing that went on.']], ['0.1.9', ['A thing that went on.']]]);
+    assert.throws(() => parse(entry('0.1.0', '2026-01-01') + entry('0.2.0', '2026-01-02')), /newest version is first/);
+    assert.throws(() => parse(entry('0.2.0', '2026-01-01') + entry('0.1.0', '2026-01-02')), /dated after/);
+    assert.throws(() => parse(entry('0.1.0', '2026-02-30')), /not a date/);
+    assert.throws(() => parse(entry('0.1.0', '2026-01-01', '### Fixed\n- A thing\n')), /sums it up/);
+    assert.throws(() => parse(entry('0.1.0', '2026-01-01', 'Sums it up.\n\n### Fixed\n- A thing\nleft hanging\n')), /belongs to nothing/);
+    assert.throws(() => parse(entry('0.1.0', '2026-01-01', 'Sums it up.\n\n### Removed\n- A thing\n')), /is not one of/);
     await page.goto(`${url}/`);
     // Not before the stylesheet is in: everything below measures the layout.
     await page.until(() => document.readyState === 'complete' && document.fonts.status === 'loaded' && getComputedStyle(document.querySelector('.strip')).display === 'flex', 'the landing page');
@@ -155,6 +168,20 @@ try {
       };
     });
     assert.deepEqual(seen, { title: 'Design a carousel as one wide picture.', paused: 0, resumed: 18, phone: { shift: -3, count: 4, dot: 4, framed: true }, joined: '0px', cut: '14px', slides: 5, editor: 3, wide: false });
+    const log = await page.eval(() => ({
+      now: document.querySelector('.now').textContent,
+      shown: [...document.querySelectorAll('#changes details')].map((d) => [d.querySelector('b').textContent, d.open, d.querySelectorAll('li').length]),
+      // Opening an older one shows what it says.
+      older: (() => {
+        const second = document.querySelectorAll('#changes details')[1];
+        second.querySelector('summary').click();
+        return second.open && second.querySelector('li').getBoundingClientRect().height > 0;
+      })(),
+      wide: document.documentElement.scrollWidth > innerWidth,
+    }));
+    assert.match(log.now, new RegExp(`^Version ${versions[0].number.replaceAll('.', '\\.')}, from \\d+ \\w+ \\d{4}\\.`));
+    assert.deepEqual(log.shown, versions.slice(0, 8).map((v, n) => [v.number, n === 0, v.groups.reduce((sum, g) => sum + g.items.length, 0)]));
+    assert.ok(log.older && !log.wide, JSON.stringify(log));
   });
 
   await test('the editor starts with nothing behind it', async () => {
