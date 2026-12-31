@@ -45,8 +45,9 @@ export function build() {
   // The browser takes over what the local server does. api.js is replaced.
   cpSync(join(site, 'backend'), join(out, 'js'), { recursive: true });
   mkdirSync(join(out, 'js/vendor'));
-  cpSync(join(site, 'vendor/mediabunny.js'), join(out, 'js/vendor/mediabunny.js'));
-  cpSync(join(site, 'vendor/MEDIABUNNY-LICENSE.txt'), join(out, 'js/vendor/MEDIABUNNY-LICENSE.txt'));
+  for (const file of ['mediabunny.js', 'MEDIABUNNY-LICENSE.txt', 'libheif.js', 'libheif.wasm', 'LIBHEIF-LICENSE.txt']) {
+    cpSync(join(site, 'vendor', file), join(out, 'js/vendor', file));
+  }
 
   cpSync(join(site, 'public'), out, { recursive: true });
   mkdirSync(join(out, 'images'));

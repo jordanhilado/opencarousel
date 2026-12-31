@@ -52,6 +52,7 @@ assets! {
     "js/sidebar.js": JS,
     "js/slidebar.js": JS,
     "js/store.js": JS,
+    "js/tabs.js": JS,
     "js/textedit.js": JS,
     "js/ui.js": JS,
     "fonts/inter/Inter.ttf": TTF,

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Hosted build only: a ZIP archive without compression. JPEGs and MP4s are
+// Hosted build only: ZIP archives without compression. JPEGs and MP4s are
 // compressed already, so storing them as they are costs nothing.
 
 const TABLE = new Uint32Array(256).map((_, n) => {
@@ -8,10 +8,15 @@ const TABLE = new Uint32Array(256).map((_, n) => {
   return c;
 });
 
-export function crc32(bytes) {
+/** Reads the file piece by piece, so that a long clip never has to fit in memory. */
+async function crc32(blob) {
   let c = 0xffffffff;
-  for (let i = 0; i < bytes.length; i++) c = TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
-  return (c ^ 0xffffffff) >>> 0;
+  const reader = blob.stream().getReader();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return (c ^ 0xffffffff) >>> 0;
+    for (let i = 0; i < value.length; i++) c = TABLE[(c ^ value[i]) & 0xff] ^ (c >>> 8);
+  }
 }
 
 /** `files` is a list of { name, blob }. Returns one Blob. */
@@ -22,7 +27,6 @@ export async function zip(files, when = new Date()) {
   const directory = [];
   let offset = 0;
   for (const { name, blob } of files) {
-    const bytes = new Uint8Array(await blob.arrayBuffer());
     const label = new TextEncoder().encode(name);
     // Fields shared by the local header and the directory entry.
     const common = new DataView(new ArrayBuffer(26));
@@ -31,15 +35,15 @@ export async function zip(files, when = new Date()) {
     common.setUint16(4, 0, true); // stored
     common.setUint16(6, time, true);
     common.setUint16(8, date, true);
-    common.setUint32(10, crc32(bytes), true);
-    common.setUint32(14, bytes.length, true);
-    common.setUint32(18, bytes.length, true);
+    common.setUint32(10, await crc32(blob), true);
+    common.setUint32(14, blob.size, true);
+    common.setUint32(18, blob.size, true);
     common.setUint16(22, label.length, true);
     common.setUint16(24, 0, true);
 
     const local = new DataView(new ArrayBuffer(4));
     local.setUint32(0, 0x04034b50, true);
-    parts.push(local, common, label, bytes);
+    parts.push(local, common, label, blob);
 
     const entry = new DataView(new ArrayBuffer(46));
     entry.setUint32(0, 0x02014b50, true);
@@ -47,9 +51,9 @@ export async function zip(files, when = new Date()) {
     new Uint8Array(entry.buffer).set(new Uint8Array(common.buffer), 6);
     entry.setUint32(42, offset, true);
     directory.push(entry, label);
-    offset += 30 + label.length + bytes.length;
+    offset += 30 + label.length + blob.size;
   }
-  if (offset >= 0xffffffff) throw new Error('The export is too large for one ZIP file.');
+  if (offset >= 0xffffffff) throw new Error('That is more than 4 GB, which is too large for one file.');
   const size = directory.reduce((n, p) => n + p.byteLength, 0);
   const end = new DataView(new ArrayBuffer(22));
   end.setUint32(0, 0x06054b50, true);
@@ -58,4 +62,23 @@ export async function zip(files, when = new Date()) {
   end.setUint32(12, size, true);
   end.setUint32(16, offset, true);
   return new Blob([...parts, ...directory, end], { type: 'application/zip' });
+}
+
+/** The files of an archive made by `zip`, as a Map of name to Blob. Nothing is read before it is needed. */
+export async function unzip(archive) {
+  const view = async (from, to) => new DataView(await archive.slice(from, to).arrayBuffer());
+  const end = await view(archive.size - 22, archive.size);
+  if (end.byteLength < 22 || end.getUint32(0, true) !== 0x06054b50) throw new Error('not a ZIP archive');
+  const start = end.getUint32(16, true);
+  const directory = await view(start, start + end.getUint32(12, true));
+  const files = new Map();
+  for (let at = 0, n = end.getUint16(10, true); n > 0; n--) {
+    if (directory.getUint32(at, true) !== 0x02014b50 || directory.getUint16(at + 10, true) !== 0) throw new Error('not one of our archives');
+    const [size, label] = [directory.getUint32(at + 24, true), directory.getUint16(at + 28, true)];
+    const name = new TextDecoder().decode(new Uint8Array(directory.buffer, at + 46, label));
+    const data = directory.getUint32(at + 42, true) + 30 + label;
+    files.set(name, archive.slice(data, data + size));
+    at += 46 + label;
+  }
+  return files;
 }

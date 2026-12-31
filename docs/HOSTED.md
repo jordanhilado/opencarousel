@@ -25,6 +25,7 @@ site has. Run `node site/build.mjs` again after changing a file; the server read
 | --- | --- | --- |
 | `site/backend/*.js` | `dist/js/` | The browser's answer to every server call. `api.js` replaces the desktop one. |
 | `site/vendor/mediabunny.js` | `dist/js/vendor/` | Reads and writes MP4 with the browser's own codecs. Loaded only for clips. |
+| `site/vendor/libheif.*` | `dist/js/vendor/` | Opens HEIC photos where the browser can't. Loaded only for those. |
 | `site/public/` | `dist/` | The landing page, `_headers`, `404.html` and a few styles for the editor. |
 | `docs/images/editor-web.png`, `config/limits.json` | `dist/images/editor.png`, `dist/limits.json` | The landing page's picture of the editor (retake it with `node site/screenshot.mjs`), and Instagram's limits. |
 
@@ -43,15 +44,18 @@ The editor's own files are not changed and keep their paths (`/js/app.js`, `/sty
 - **Storage belongs to the browser.** Clearing the site's data removes projects and files. A private window keeps
   nothing. Safari clears a site's storage after seven days of use without a visit. The editor asks the browser to
   keep the data (`navigator.storage.persist()`), which Chrome and Firefox may grant.
+- **A project can be saved as one file.** “Save a copy” makes a `.opencarousel` file, a ZIP of the project with its
+  photos, clips and fonts, and “Open a copy” brings it back in any browser (`copies.js`).
 - **Slides with clips need WebCodecs with H.264**, which means Chrome or Edge on a computer. Elsewhere the editor
   says so and still exports photo slides.
-- **Clips are decoded by the browser**, so a clip it can't decode is refused when added. HEIC photos open only in
-  Safari. HDR clips are not tone-mapped the way ffmpeg does it.
+- **Clips are decoded by the browser**, so a clip it can't decode is refused when added. HDR clips are not
+  tone-mapped the way ffmpeg does it.
+- **HEIC photos become JPEGs** when they are added, except in Safari, which opens them by itself (`heic.js`).
 - **No lighter copies of clips.** Large clips play as they are, which is heavier than the desktop's proxies.
 
 ## Put it on Cloudflare Pages
 
-The free plan is enough: the site is about 60 files and 4 MB, far below Pages' limits of 20,000 files and 25 MiB a
+The free plan is enough: the site is about 70 files and 5 MB, far below Pages' limits of 20,000 files and 25 MiB a
 file, and static requests are not metered.
 
 1. In the Cloudflare dashboard: **Workers & Pages → Create → Pages → Connect to Git**, and pick this repository.

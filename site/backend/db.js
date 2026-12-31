@@ -38,6 +38,7 @@ async function run(store, mode, work) {
 export const db = {
   get: (store, key) => run(store, 'readonly', (s) => s.get(key)),
   all: (store) => run(store, 'readonly', (s) => s.getAll()),
+  keys: (store) => run(store, 'readonly', (s) => s.getAllKeys()),
   put: (store, key, value) => run(store, 'readwrite', (s) => s.put(value, key)),
   remove: (store, key) => run(store, 'readwrite', (s) => s.delete(key)),
 };

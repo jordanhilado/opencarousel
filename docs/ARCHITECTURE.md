@@ -34,6 +34,7 @@ Plain ES modules, no build step. A new file must be listed in `src/assets.rs`; a
 | `glass.js` | Liquid glass behind text: a shader, and the same bending as a map for ffmpeg |
 | `playback.js` | Plays clips and hands their frames to the renderer |
 | `store.js` | The open project, selection, undo, autosave |
+| `tabs.js` | Keeps two tabs from saving the same project |
 | `canvas.js`, `textedit.js` | Pointer and typing on the canvas |
 | `commands.js` | What buttons and shortcuts do |
 | `sidebar.js`, `inspector.js`, `slidebar.js`, `ui.js` | Panels and controls |
@@ -45,8 +46,8 @@ Plain ES modules, no build step. A new file must be listed in `src/assets.rs`; a
 The editor reaches the server only through `web/js/api.js`. The hosted build replaces that one file with
 `site/backend/api.js`, which answers the same calls from IndexedDB, and so runs the unchanged editor as a static
 website. A few calls exist only there, and the editor checks for them before using them: `api.hosted`,
-`api.media.remove`, `api.samples` and `api.export.film`, which encodes a video slide in the browser instead of
-sending layers to ffmpeg. [HOSTED.md](HOSTED.md) has the details.
+`api.media.remove`, `api.samples`, `api.copies`, `api.export.skip` and `api.export.film`, which encodes a video
+slide in the browser instead of sending layers to ffmpeg. [HOSTED.md](HOSTED.md) has the details.
 
 ## The strip
 

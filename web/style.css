@@ -286,6 +286,18 @@ progress::-moz-progress-bar { background: var(--accent); }
 .cells { display: flex; gap: 3px; }
 .cells i { flex: 1; height: 24px; border-radius: 2px; background: linear-gradient(to top, #8d939a calc(var(--done, 0) * 100%), #3b3f44 0); }
 
+.projects { display: grid; gap: 1px; max-height: 50vh; overflow-y: auto; margin: 0 -8px; }
+.projects button { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 34px; padding: 0 8px; border-radius: 5px; text-align: left; }
+.projects button:hover, .projects button:focus-visible { background: #35393d; outline: none; }
+.projects button[aria-current=true] span { color: var(--accent); }
+.projects span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.projects time { flex: none; color: var(--dim); font-size: 12px; }
+.projects .hint { padding: 8px; }
+.elsewhere { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 24px; background: rgb(8 9 10 / .86); }
+.elsewhere > div { display: grid; justify-items: center; gap: 12px; max-width: 380px; text-align: center; text-wrap: pretty; }
+.elsewhere h2 { font-size: 16px; overflow-wrap: anywhere; }
+.elsewhere p { color: var(--dim); }
+
 /* ---------------------------------------------------------------- preview */
 .preview { width: 100vw; height: 100vh; max-width: none; max-height: none; border-radius: 0; background: rgb(8 9 10 / .94); box-shadow: none; }
 .preview[open] { display: flex; align-items: center; justify-content: center; gap: 24px; }
