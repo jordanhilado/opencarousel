@@ -99,6 +99,20 @@ try {
     const response = await fetch(`${url}/`);
     assert.match(response.headers.get('content-security-policy'), /connect-src 'self' blob:/);
     assert.equal((await fetch(`${url}/nothing-here`)).status, 404);
+    // A shared link needs its picture at a full address, and of the size it says.
+    for (const path of ['/', '/app/']) {
+      const html = await (await fetch(`${url}${path}`)).text();
+      const tag = (name) => html.match(new RegExp(`<meta property="${name}" content="([^"]+)">`))?.[1];
+      const picture = new URL(tag('og:image'));
+      assert.equal(picture.origin, 'https://opencarousel.pages.dev');
+      const jpeg = await fetch(`${url}${picture.pathname}`);
+      assert.equal(jpeg.headers.get('content-type'), 'image/jpeg');
+      const size = await page.eval(async (base64) => {
+        const bitmap = await createImageBitmap(await (await fetch(`data:image/jpeg;base64,${base64}`)).blob());
+        return [bitmap.width, bitmap.height];
+      }, Buffer.from(await jpeg.arrayBuffer()).toString('base64'));
+      assert.deepEqual(size, [Number(tag('og:image:width')), Number(tag('og:image:height'))]);
+    }
     await page.goto(`${url}/`);
     // Not before the stylesheet is in: everything below measures the layout.
     await page.until(() => document.readyState === 'complete' && document.fonts.status === 'loaded' && getComputedStyle(document.querySelector('.strip')).display === 'flex', 'the landing page');
@@ -185,13 +199,13 @@ try {
       };
     });
     const before = await read();
-    assert.equal(before.names.length, 8);
+    assert.equal(before.names.length, 9);
     assert.ok(before.names.includes('sticker 2.png'), 'a second file of the same name gets its own');
-    assert.deepEqual(before.sample, [2160, 2700, false]);
+    assert.deepEqual(before.sample, [2160, 1440, false]);
     assert.deepEqual(before.sticker, [true, [0.25, 0.2, 0.5, 0.5]]);
     assert.ok(before.thumb, 'the library shows thumbnails');
     await openEditor();
-    await page.until(() => window.opencarousel.library.items.length === 8 && window.opencarousel.store.project.elements.length === 3, 'the saved project');
+    await page.until(() => window.opencarousel.library.items.length === 9 && window.opencarousel.store.project.elements.length === 3, 'the saved project');
     assert.deepEqual(await read(), before);
   });
 

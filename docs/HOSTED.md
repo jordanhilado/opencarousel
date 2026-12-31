@@ -26,8 +26,9 @@ site has. Run `node site/build.mjs` again after changing a file; the server read
 | `site/backend/*.js` | `dist/js/` | The browser's answer to every server call. `api.js` replaces the desktop one. |
 | `site/vendor/mediabunny.js` | `dist/js/vendor/` | Reads and writes MP4 with the browser's own codecs. Loaded only for clips. |
 | `site/vendor/libheif.*` | `dist/js/vendor/` | Opens HEIC photos where the browser can't. Loaded only for those. |
-| `site/public/` | `dist/` | The landing page, `_headers`, `404.html` and a few styles for the editor. |
-| `docs/images/editor-web.png`, `config/limits.json` | `dist/images/editor.png`, `dist/limits.json` | The landing page's picture of the editor (retake it with `node site/screenshot.mjs`), and Instagram's limits. |
+| `site/public/` | `dist/` | The landing page, `_headers`, `404.html`, the sample photos ([credits](../site/public/samples/CREDITS.md)) and a few styles for the editor. |
+| `docs/images/editor-web.png`, `strip.jpg`, `share.jpg` | `dist/images/` | The landing page's picture of the editor, the photos of its carousel, and the picture a shared link shows. `node site/screenshot.mjs` retakes them all. |
+| `config/limits.json` | `dist/limits.json` | Instagram's limits. |
 
 The editor's own files are not changed and keep their paths (`/js/app.js`, `/style.css`, `/fonts/…`).
 
@@ -55,11 +56,12 @@ The editor's own files are not changed and keep their paths (`/js/app.js`, `/sty
 
 ## Put it on Cloudflare Pages
 
-The free plan is enough: the site is about 70 files and 5 MB, far below Pages' limits of 20,000 files and 25 MiB a
+The free plan is enough: the site is about 80 files and 8 MB, far below Pages' limits of 20,000 files and 25 MiB a
 file, and static requests are not metered.
 
 1. In the Cloudflare dashboard: **Workers & Pages → Create → Pages → Connect to Git**, and pick this repository.
-2. Project name: the name becomes the address, `<name>.pages.dev`.
+2. Project name: the name becomes the address, `<name>.pages.dev`. Put it in `ADDRESS` in `site/build.mjs` too, so
+   that shared links show your copy's picture.
 3. Framework preset: **None**. Build command: `node site/build.mjs`. Build output directory: `dist`.
 4. Add the environment variable `NODE_VERSION` = `22`.
 

@@ -16,6 +16,20 @@ const root = join(site, '..');
 export const out = join(root, 'dist');
 
 const DESCRIPTION = 'Design seamless Instagram carousels in your browser. Your photos and clips never leave your computer.';
+// What a link to the site looks like in a message or a post. iMessage and others
+// want the picture's full address.
+const ADDRESS = 'https://opencarousel.pages.dev';
+const share = (path) => `<meta property="og:site_name" content="OpenCarousel">
+  <meta property="og:title" content="OpenCarousel: seamless Instagram carousels">
+  <meta property="og:description" content="Design a carousel as one wide picture. Free, no account, and your files never leave your computer.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="${ADDRESS}${path}">
+  <meta property="og:image" content="${ADDRESS}/images/share.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A carousel of beach photos, with its title running from the first slide into the second.">
+  <meta name="twitter:card" content="summary_large_image">`;
 const SMALL_SCREEN = `<div id="small-screen">
     <img src="/icon.svg" alt="" width="44" height="44">
     <h1>OpenCarousel needs more room</h1>
@@ -25,7 +39,7 @@ const SMALL_SCREEN = `<div id="small-screen">
   `;
 
 function replaceOnce(text, from, to) {
-  if (text.split(from).length !== 2) throw new Error(`web/index.html changed: expected exactly one ${JSON.stringify(from)}`);
+  if (text.split(from).length !== 2) throw new Error(`A page changed: expected exactly one ${JSON.stringify(from)}`);
   return text.replace(from, to);
 }
 
@@ -36,7 +50,7 @@ export function build() {
   // The editor moves to /app/. Its files keep their absolute paths.
   let page = readFileSync(join(out, 'index.html'), 'utf8');
   rmSync(join(out, 'index.html'));
-  page = replaceOnce(page, '<title>OpenCarousel</title>', `<title>OpenCarousel</title>\n  <meta name="description" content="${DESCRIPTION}">`);
+  page = replaceOnce(page, '<title>OpenCarousel</title>', `<title>OpenCarousel</title>\n  <meta name="description" content="${DESCRIPTION}">\n  ${share('/app/')}`);
   page = replaceOnce(page, '<link rel="stylesheet" href="/style.css">', '<link rel="stylesheet" href="/style.css">\n  <link rel="stylesheet" href="/hosted.css">');
   page = replaceOnce(page, '<noscript>', `${SMALL_SCREEN}<noscript>`);
   mkdirSync(join(out, 'app'));
@@ -50,8 +64,11 @@ export function build() {
   }
 
   cpSync(join(site, 'public'), out, { recursive: true });
+  const landing = join(out, 'index.html');
+  writeFileSync(landing, replaceOnce(readFileSync(landing, 'utf8'), '<!-- share -->', share('/')));
   mkdirSync(join(out, 'images'));
   cpSync(join(root, 'docs/images/editor-web.png'), join(out, 'images/editor.png'));
+  for (const picture of ['strip.jpg', 'share.jpg']) cpSync(join(root, 'docs/images', picture), join(out, 'images', picture));
   cpSync(join(root, 'config/limits.json'), join(out, 'limits.json'));
   for (const licence of ['LICENSE-MIT', 'LICENSE-APACHE']) cpSync(join(root, licence), join(out, `${licence}.txt`));
   return out;

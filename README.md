@@ -87,7 +87,8 @@ Bug reports, ideas and code are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) gets
 ## Licence
 
 [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), whichever you prefer. The fonts in `web/fonts` are under the
-SIL Open Font License, included next to each one. The hosted build alone includes
+SIL Open Font License, included next to each one. The sample photos are public domain (CC0), with
+[credits](site/public/samples/CREDITS.md). The hosted build alone includes
 [Mediabunny](https://github.com/Vanilagy/mediabunny) under the MPL-2.0 and
 [libheif](https://github.com/strukturag/libheif) under the LGPL-3.0, in `site/vendor`. Contributions are accepted
 under the same two licences.

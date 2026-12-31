@@ -27,6 +27,7 @@ Imported/
 *.png
 *.webp
 !/docs/images/*
+!/site/public/samples/*.jpg
 
 # The hosted site, built by site/build.mjs.
 /dist
