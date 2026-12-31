@@ -332,7 +332,9 @@ try {
       return { duration, measured, path, smooth, refused };
     });
     assert.ok(seen.measured && Math.abs(seen.duration - 1) < 0.02, `the clip lasts as long as its picture, not ${seen.duration} s`);
-    const passes = (shown) => shown.flatMap((n, i) => (i && n < shown[i - 1] - 1 ? [[shown[i - 1], n]] : []));
+    // Until the clip gets going, a slow machine still shows the poster frame it rested on.
+    const going = (shown) => shown.slice(Math.max(0, shown.findIndex((n) => n <= 2)));
+    const passes = (all, shown = going(all)) => shown.flatMap((n, i) => (i && n < shown[i - 1] - 1 ? [[shown[i - 1], n]] : []));
     const turns = passes(seen.smooth);
     assert.ok(turns.length >= 2, `it loops: ${seen.smooth}`);
     // From the last frames straight to the first. The poster, frame 3, has no place between them.
