@@ -20,7 +20,7 @@ const DESCRIPTION = 'Design seamless Instagram carousels in your browser. Your p
 // want the picture's full address.
 const ADDRESS = 'https://opencarousel.pages.dev';
 const share = (path) => `<meta property="og:site_name" content="OpenCarousel">
-  <meta property="og:title" content="OpenCarousel: seamless Instagram carousels">
+  <meta property="og:title" content="OpenCarousel: Seamless Instagram carousels">
   <meta property="og:description" content="Design a carousel as one wide picture. Free, no account, and your files never leave your computer.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="${ADDRESS}${path}">
