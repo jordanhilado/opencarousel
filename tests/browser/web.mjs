@@ -607,7 +607,8 @@ try {
       const { unzip } = await import('/js/zip.js');
       const files = [...(await unzip(await (await fetch(url)).blob())).keys()];
       box.close();
-      await new Promise((r) => setTimeout(r, 50));
+      // It leaves the page when its close event arrives, which a busy machine delivers late.
+      for (let i = 0; i < 100 && box.isConnected; i++) await new Promise((r) => setTimeout(r, 20));
       o.edit((p) => { p.slides = [p.slides[1]]; p.elements.forEach((e) => { e.x -= 1080; }); });
       openExport(status);
       const only = document.querySelector('dialog .primary').disabled;
