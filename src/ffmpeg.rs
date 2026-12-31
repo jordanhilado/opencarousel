@@ -415,7 +415,7 @@ fn parse_probe(json: &Value) -> Result<VideoInfo> {
 fn ratio(s: &str, sep: char) -> Option<f64> {
     let (a, b) = s.split_once(sep)?;
     let (a, b): (f64, f64) = (a.parse().ok()?, b.parse().ok()?);
-    (a > 0.0 && b > 0.0).then(|| a / b)
+    (a > 0.0 && b > 0.0).then_some(a / b)
 }
 
 #[cfg(test)]

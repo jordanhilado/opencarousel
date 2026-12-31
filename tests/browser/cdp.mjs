@@ -64,6 +64,8 @@ export async function launch({ width = 1440, height = 900, scale = 1 } = {}) {
   });
   for (const domain of ['Page', 'Runtime', 'Log']) await send(`${domain}.enable`);
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile: false });
+  // Some machines, GitHub's Macs among them, ask for less motion, which stops animations the tests look at.
+  await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
 
   const page = {
     errors, send,

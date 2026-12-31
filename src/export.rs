@@ -256,8 +256,8 @@ impl Job {
                         timing: c.timing,
                         place: c.place,
                         mask: file(c.mask)?,
-                        fx: c.fx.map(&file).transpose()?,
-                        lut: c.lut.map(&file).transpose()?,
+                        fx: c.fx.map(file).transpose()?,
+                        lut: c.lut.map(file).transpose()?,
                     }))
                 }
             });
