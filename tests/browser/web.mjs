@@ -46,7 +46,7 @@ async function test(name, f) {
 
 async function openEditor() {
   await page.goto(`${url}/app/`);
-  await page.until(() => window.opencarousel?.store.project && window.opencarousel.library.revision >= 0 && document.querySelector('#stage canvas'), 'the editor');
+  await page.until(() => window.opencarousel?.store.project && window.opencarousel.library.revision > 0 && document.querySelector('#stage canvas'), 'the editor');
 }
 
 /** Exports the open project and reads the ZIP it would have downloaded. */
@@ -264,6 +264,163 @@ try {
     assert.ok(Math.abs(film.sound.seconds - 3) < 0.1, `the sound lasts ${film.sound.seconds} s`);
     const [r, g, b] = film.pixel;
     assert.ok(b > 150 && r < 90 && g < 110, `half a second in, the clip is blue, not ${film.pixel}`);
+  });
+
+  await test('a clip loops without a hitch', async () => {
+    const seen = await page.eval(async () => {
+      const [mb, { api }, { db }, { pollLibrary }, m, playback] = await Promise.all(['vendor/mediabunny', 'api', 'db', 'media', 'model', 'playback'].map((f) => import(`/js/${f}.js`)));
+      // One second that gets brighter with every frame, and sound that lasts longer, as phones record it.
+      const canvas = Object.assign(document.createElement('canvas'), { width: 320, height: 180 });
+      const ctx = canvas.getContext('2d');
+      const output = new mb.Output({ format: new mb.Mp4OutputFormat({ fastStart: 'in-memory' }), target: new mb.BufferTarget() });
+      const video = new mb.CanvasSource(canvas, { codec: 'avc', quality: new mb.Quality({ bitrate: 2e6 }) });
+      const audio = new mb.AudioBufferSource({ codec: 'aac', quality: new mb.Quality({ bitrate: 128000 }) });
+      output.addVideoTrack(video, { frameRate: 30 });
+      output.addAudioTrack(audio);
+      await output.start();
+      for (let n = 0; n < 30; n++) {
+        ctx.fillStyle = `rgb(${n * 8} ${n * 8} ${n * 8})`;
+        ctx.fillRect(0, 0, 320, 180);
+        await video.add(n / 30, 1 / 30);
+      }
+      await audio.add(new AudioBuffer({ length: 48000 * 1.4, numberOfChannels: 2, sampleRate: 48000 }));
+      video.close();
+      audio.close();
+      await output.finalize();
+      const { path } = await api.import(new File([output.target.buffer], 'loop.mp4', { type: 'video/mp4' }));
+      await pollLibrary();
+      const o = window.opencarousel;
+      const { duration } = o.library.byPath.get(path);
+
+      const el = m.media({ x: 0, y: 0, w: 1080, h: 1350 }, path, 'video');
+      // A trim from when the length of the sound counted too.
+      el.video = m.newVideo(1.4);
+      const before = structuredClone(o.store.project.elements);
+      o.edit((p) => { p.elements = [el]; });
+      const small = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true });
+      const watch = async (ms) => {
+        const shown = [];
+        playback.play([el]);
+        for (const from = performance.now(); performance.now() - from < ms;) {
+          await new Promise(requestAnimationFrame);
+          const picture = playback.liveEnv.picture(el, 320);
+          if (!picture) continue;
+          small.drawImage(picture, 0, 0, 1, 1);
+          const n = Math.round(small.getImageData(0, 0, 1, 1).data[0] / 8);
+          if (shown.at(-1) !== n) shown.push(n);
+        }
+        playback.stop();
+        return shown;
+      };
+      await watch(300);
+      const smooth = await watch(3500);
+
+      // A browser that lets nothing but the first <video> play.
+      const { play } = HTMLMediaElement.prototype;
+      let allowed;
+      HTMLMediaElement.prototype.play = function () {
+        allowed ??= this;
+        return this === allowed ? play.call(this) : Promise.reject(new DOMException('no', 'NotAllowedError'));
+      };
+      const refused = await watch(3500).finally(() => { HTMLMediaElement.prototype.play = play; });
+
+      // As a version before this one stored it.
+      const { measured, ...old } = await db.get('media', path);
+      await db.put('media', path, { ...old, duration: 1.4 });
+      o.edit((p) => { p.elements = before; });
+      await o.save();
+      return { duration, measured, path, smooth, refused };
+    });
+    assert.ok(seen.measured && Math.abs(seen.duration - 1) < 0.02, `the clip lasts as long as its picture, not ${seen.duration} s`);
+    const passes = (shown) => shown.flatMap((n, i) => (i && n < shown[i - 1] - 1 ? [[shown[i - 1], n]] : []));
+    const turns = passes(seen.smooth);
+    assert.ok(turns.length >= 2, `it loops: ${seen.smooth}`);
+    // From the last frames straight to the first. The poster, frame 3, has no place between them.
+    for (const [last, first] of turns) assert.ok(last >= 26 && first <= 2, `from frame ${last} to ${first}: ${seen.smooth}`);
+    assert.ok(passes(seen.refused).length >= 2, `it loops with one <video> too: ${seen.refused}`);
+    await openEditor();
+    const duration = await page.eval((path) => window.opencarousel.library.byPath.get(path).duration, seen.path);
+    assert.ok(Math.abs(duration - 1) < 0.02, `a clip from before is measured again, not ${duration} s`);
+  });
+
+  await test('a frame gives up its picture and takes another', async () => {
+    const seen = await page.eval(async () => {
+      const o = window.opencarousel;
+      const [{ LAYOUTS, buildLayout, markSlots }, playback] = await Promise.all(['layouts', 'playback'].map((f) => import(`/js/${f}.js`)));
+      const before = structuredClone(o.store.project.elements);
+      o.edit((p) => { p.elements = []; });
+      o.select([]);
+      o.canvas.showSlide(0);
+      o.commands.insertLayout(buildLayout(LAYOUTS.find((l) => l.label === '2 × 2 grid')));
+      const photos = o.library.items.filter((i) => i.kind === 'photo' && !i.alpha).map((i) => i.path);
+      const clip = o.library.items.find((i) => i.kind === 'video').path;
+      const [first] = o.store.project.elements;
+      [clip, ...photos].slice(0, 4).forEach((path, i) => o.commands.placeMedia([path], { x: 0, y: 0 }, o.store.project.elements[i]));
+      const frames = async (n = 2) => { for (let i = 0; i < n; i++) await new Promise(requestAnimationFrame); };
+      const draws = async () => {
+        const drawn = o.canvas.stats.frames;
+        o.canvas.invalidate();
+        await frames(3);
+        return o.canvas.stats.frames > drawn;
+      };
+
+      // Emptying a clip while it plays used to stop the canvas for good.
+      o.select([first.id]);
+      playback.play([first]);
+      await frames(6);
+      const played = o.anyPlaying();
+      let button;
+      for (let i = 0; i < 100 && !button; i++) {
+        await frames(1);
+        button = [...document.querySelectorAll('#inspector button')].find((b) => b.textContent === 'Empty frame');
+      }
+      button.click();
+      await frames();
+      const emptied = { played, src: first.src, playing: o.anyPlaying(), draws: await draws() };
+      // And so did giving it a photo.
+      o.undo();
+      const [again, second] = o.store.project.elements;
+      playback.play([again]);
+      await frames(6);
+      o.commands.placeMedia([photos[4]], { x: 0, y: 0 }, again);
+      await frames();
+      const swapped = { src: again.src, playing: o.anyPlaying(), draws: await draws() };
+
+      // Delete leaves the frame, for the next picture to be dropped on.
+      const box = (el) => [el.src, el.x, el.y, el.w, el.h];
+      const filled = box(second);
+      o.select([second.id]);
+      o.commands.removeSelected();
+      const left = { count: o.store.project.elements.length, box: box(second), selected: [...o.store.selection].join() === second.id };
+      const canvas = document.getElementById('canvas');
+      const r = canvas.getBoundingClientRect();
+      const { view } = o.canvas;
+      const data = new DataTransfer();
+      data.setData('application/x-opencarousel-media', photos[5]);
+      const at = { clientX: r.left + (second.x + second.w / 2 - view.x) * view.zoom, clientY: r.top + (second.y + second.h / 2 - view.y) * view.zoom };
+      for (const type of ['dragover', 'drop']) canvas.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data, ...at }));
+      const dropped = { count: o.store.project.elements.length, box: box(second) };
+      // The second time it goes.
+      o.commands.removeSelected();
+      o.commands.removeSelected();
+      const gone = o.store.project.elements.length;
+
+      // A project from before frames were marked, with a photo of its own next to the layout.
+      const old = structuredClone(o.store.project);
+      old.elements.push({ ...structuredClone(old.elements[0]), x: 2300, y: 222, w: 648, h: 431 });
+      for (const el of old.elements) delete el.slot;
+      const marked = markSlots(old).elements.map((el) => el.slot);
+
+      o.edit((p) => { p.elements = before; });
+      await o.save();
+      return { emptied, swapped, filled, left, dropped, gone, marked, photos };
+    });
+    assert.deepEqual(seen.emptied, { played: true, src: null, playing: false, draws: true });
+    assert.deepEqual(seen.swapped, { src: seen.photos[4], playing: false, draws: true });
+    assert.deepEqual(seen.left, { count: 4, box: [null, ...seen.filled.slice(1)], selected: true });
+    assert.deepEqual(seen.dropped, { count: 4, box: [seen.photos[5], ...seen.filled.slice(1)] }, 'the new picture fills the frame');
+    assert.equal(seen.gone, 3);
+    assert.deepEqual(seen.marked, [true, true, true, false]);
   });
 
   await test('a file can be removed from the library', async () => {

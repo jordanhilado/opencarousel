@@ -47,8 +47,11 @@ The editor's own files are not changed and keep their paths (`/js/app.js`, `/sty
   keep the data (`navigator.storage.persist()`), which Chrome and Firefox may grant.
 - **A project can be saved as one file.** “Save a copy” makes a `.opencarousel` file, a ZIP of the project with its
   photos, clips and fonts, and “Open a copy” brings it back in any browser (`copies.js`).
-- **Slides with clips need WebCodecs with H.264**, which means Chrome or Edge on a computer. Elsewhere the editor
-  says so and still exports photo slides.
+- **Slides with clips need WebCodecs with H.264**, which means Chrome, Edge or Safari on a computer (checked in
+  Safari 27). Elsewhere the editor says so and still exports photo slides.
+- **Dragging out of Photos on a Mac needs Safari.** Photos promises its files instead of handing them over, and
+  Chromium doesn't accept promised files: it receives a JPEG still of a video. Copying in Photos gives every
+  browser that still, which is why the editor has no paste for files.
 - **Clips are decoded by the browser**, so a clip it can't decode is refused when added. HDR clips are not
   tone-mapped the way ffmpeg does it.
 - **HEIC photos become JPEGs** when they are added, except in Safari, which opens them by itself (`heic.js`).

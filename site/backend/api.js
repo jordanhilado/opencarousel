@@ -50,8 +50,20 @@ function forget(path) {
   revision++;
 }
 
+/** Clips added before `measured` existed may claim to last longer than their picture. */
+async function remeasure(item) {
+  if (item.kind !== 'video' || item.measured) return;
+  try {
+    const { pictureLength } = await import('./ingest.js');
+    item.duration = await pictureLength(item.file, item.duration);
+  } catch (e) {
+    console.warn(item.name, e);
+  }
+}
+
 function load() {
-  loading ??= db.all('media').then((list) => {
+  loading ??= db.all('media').then(async (list) => {
+    await Promise.all(list.map(remeasure));
     list.sort((a, b) => a.added - b.added).forEach(register);
     revision++;
   });
@@ -66,7 +78,9 @@ async function catchUp() {
   for (const path of stored) {
     if (items.has(path)) continue;
     const found = await db.get('media', path);
-    if (found) register(found);
+    if (!found) continue;
+    await remeasure(found);
+    register(found);
   }
 }
 
@@ -222,7 +236,7 @@ async function status() {
     ffmpeg: video ? 'WebCodecs' : null,
     ffmpegHint: '',
     noVideo: video ? undefined
-      : 'This browser can’t export slides with clips. Slides with only photos work. For the clips, choose “Save a copy” in the projects menu and open the copy in Chrome or Edge on a computer.',
+      : 'This browser can’t export slides with clips. Slides with only photos work. For the clips, choose “Save a copy” in the projects menu and open the copy in Chrome, Edge or Safari on a computer.',
     limits,
   };
 }

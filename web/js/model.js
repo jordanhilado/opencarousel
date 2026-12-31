@@ -61,7 +61,12 @@ export const media = (box, src = null, kind = 'photo') => ({
   crop: newCrop(),
   adjust: {},
   video: null,
+  // A place for a picture, as layouts make them: Delete empties it first and removes it the second time.
+  slot: false,
 });
+
+/** Takes the picture out of a frame and leaves the frame. */
+export const emptyFrame = (el) => Object.assign(el, { src: null, kind: 'photo', video: null, crop: newCrop() });
 
 export const newVideo = (duration) => ({
   start: 0, end: duration, speed: 1, loop: true, muted: true, volume: 1, poster: 0,
@@ -209,6 +214,8 @@ export function normalizeElement(el) {
   for (const k of ['x', 'y', 'w', 'h', 'rot']) if (!Number.isFinite(full[k])) return [];
   if (full.type === 'media') {
     full.crop = { ...newCrop(), ...el.crop };
+    // From before frames were marked: only a layout or a template leaves one empty.
+    if (el.slot === undefined) full.slot = !full.src;
     if (full.kind === 'video') full.video = { ...newVideo(1), ...el.video };
   }
   if (full.type === 'text') full.style = { ...TEXT_STYLE, ...el.style };

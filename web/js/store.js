@@ -2,6 +2,7 @@
 // Editor state: the open project, the selection, undo history and autosave.
 
 import { api } from './api.js';
+import { markSlots } from './layouts.js';
 import { normalize } from './model.js';
 
 const MAX_HISTORY = 1000;
@@ -23,7 +24,7 @@ export const on = (event, f) => listeners[event].add(f);
 const emit = (event) => listeners[event].forEach((f) => f());
 
 export function open(name, data) {
-  store.project = normalize(data);
+  store.project = normalize(markSlots(data));
   store.name = name;
   store.selection = new Set();
   history = [JSON.stringify(store.project)];
