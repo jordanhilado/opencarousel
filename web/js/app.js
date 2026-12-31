@@ -16,6 +16,7 @@ import { initSidebar, showTab } from './sidebar.js';
 import { drawThumbnails, initSlidebar, markCurrent, slideMenuButton } from './slidebar.js';
 import { canRedo, canUndo, commit, edit, flushOnExit, on, only, open, redo, save, select, selected, store, undo } from './store.js';
 import { editing, editSelectedText, mountTextEditor, stopEditing } from './textedit.js';
+import { claim, drop, keep } from './tabs.js';
 import { ask, button, confirmDialog, dialog, h, iconButton, keys, menu, report } from './ui.js';
 
 let status = { limits: {} };
@@ -23,10 +24,24 @@ const LAST = () => `opencarousel.last.${status.folder}`;
 
 // ---------------------------------------------------------------- projects
 
+const MENU_PROJECTS = 12;
+
+/** Shows a project in this tab, once no other tab can save it. `load` runs after that. */
+async function show(name, load) {
+  const lock = await claim(`${status.folder}/${name}`);
+  try {
+    open(name, await load());
+  } catch (e) {
+    drop(lock);
+    throw e;
+  }
+  keep(lock);
+}
+
 async function openProject(name) {
   stopEditing();
   await save();
-  open(name, await api.projects.load(name));
+  await show(name, () => api.projects.load(name));
   localStorage.setItem(LAST(), name);
   canvas.zoomToFit();
 }
@@ -47,7 +62,7 @@ async function createProject(name, data) {
   const taken = (await api.projects.list()).some((p) => p.name.toLowerCase() === name.toLowerCase());
   if (taken) throw new Error(`There’s already a project called “${name}”.`);
   await api.projects.save(name, data);
-  open(name, data);
+  await show(name, () => data);
   localStorage.setItem(LAST(), name);
   canvas.zoomToFit();
 }
@@ -73,7 +88,8 @@ async function projectMenu(anchor) {
   const list = await api.projects.list();
   const run = (f) => () => Promise.resolve(f()).catch(report);
   menu(anchor, [
-    ...list.slice(0, 12).map(({ name }) => [name, run(() => openProject(name)), { checked: name === store.name }]),
+    ...list.slice(0, MENU_PROJECTS).map(({ name }) => [name, run(() => openProject(name)), { checked: name === store.name }]),
+    list.length > MENU_PROJECTS ? [`All ${list.length} projects…`, () => allProjects(list)] : undefined,
     list.length ? null : undefined,
     ['New project…', run(newProjectDialog)],
     ['Duplicate…', run(async () => {
@@ -87,9 +103,14 @@ async function projectMenu(anchor) {
       await api.projects.save(store.name, store.project);
       await api.projects.rename(store.name, name);
       const { project } = store;
-      open(name, project);
+      await show(name, () => project);
       localStorage.setItem(LAST(), name);
     })],
+    ...(api.copies ? [
+      null,
+      ['Save a copy…', run(saveCopy)],
+      ['Open a copy…', openCopy],
+    ] : []),
     null,
     ['Delete project…', run(async () => {
       const yes = await confirmDialog('Delete this project?', status.hosted
@@ -100,11 +121,73 @@ async function projectMenu(anchor) {
       await save();
       const next = list.find((p) => p.name !== name);
       if (list.some((p) => p.name === name)) await api.projects.remove(name);
-      if (next) open(next.name, await api.projects.load(next.name));
-      else open('Untitled carousel', newProject());
+      if (next) await show(next.name, () => api.projects.load(next.name));
+      else await show('Untitled carousel', () => newProject());
       canvas.zoomToFit();
     }), { danger: true }],
   ].filter((i) => i !== undefined));
+}
+
+/** Every project, for when the menu can't hold them. */
+function allProjects(list) {
+  const day = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
+  const rows = list.map(({ name, modified }) => h('button', {
+    type: 'button', 'aria-current': name === store.name, onclick: () => {
+      box.close();
+      openProject(name).catch(report);
+    },
+  }, h('span', {}, name), h('time', {}, day.format(modified))));
+  const none = h('p.hint', { hidden: true }, 'No projects match.');
+  const search = h('input.text', {
+    type: 'search', placeholder: 'Search projects', 'aria-label': 'Search projects', oninput: () => {
+      const query = search.value.trim().toLowerCase();
+      list.forEach(({ name }, i) => { rows[i].hidden = !name.toLowerCase().includes(query); });
+      none.hidden = rows.some((r) => !r.hidden);
+    },
+  });
+  const box = dialog('All projects', h('div', {}, search, h('div.projects', {}, rows, none)));
+  search.focus();
+}
+
+/** A box that says what is going on while `work` runs. It can't be closed before. */
+async function busy(title, message, work) {
+  const box = dialog(title, h('div', {}, h('p', { role: 'status' }, message), h('progress')));
+  box.querySelector('header button').hidden = true;
+  box.addEventListener('cancel', (e) => e.preventDefault());
+  try {
+    return await work();
+  } finally {
+    box.close();
+  }
+}
+
+const tell = (title, ...parts) => {
+  const box = dialog(title, h('div', {}, parts, h('div.actions', {}, button('Done', () => box.close(), { className: 'button primary' }))));
+};
+const bullets = (notes) => notes.length > 0 && h('ul.warn', {}, notes.map((n) => h('li', {}, n)));
+
+async function saveCopy() {
+  stopEditing();
+  await save();
+  const { file, notes } = await busy('Save a copy', 'Putting the project and its files together…', () => api.copies.save(store.name, clone(store.project)));
+  tell('Copy saved', h('p', {}, `“${file}” is in your downloads, with the photos, clips and fonts this project uses. Keep it as a backup, or open it in another browser with “Open a copy”.`), bullets(notes));
+}
+
+function openCopy() {
+  const picker = h('input', { type: 'file', accept: '.opencarousel', hidden: true, oncancel: () => picker.remove(), onchange: () => {
+    const [file] = picker.files;
+    picker.remove();
+    if (!file) return;
+    busy('Open a copy', 'Adding the project and its files…', async () => {
+      const copy = await api.copies.open(file);
+      await rescan();
+      const name = await freeName(copy.name);
+      await createProject(name, copy.project);
+      return { name, notes: copy.notes };
+    }).then(({ name, notes }) => notes.length && tell(`“${name}” is open`, h('p', {}, 'Not everything could be brought over:'), bullets(notes))).catch(report);
+  } });
+  document.body.append(picker);
+  picker.click();
 }
 
 // ----------------------------------------------------------------- top bar
@@ -298,17 +381,15 @@ async function start() {
   cmd.MAX_SLIDES.value = status.limits.max_slides;
   const last = localStorage.getItem(LAST());
   const name = list.find((p) => p.name === last)?.name ?? list[0]?.name;
-  let project = newProject();
   if (name) {
     try {
-      project = await api.projects.load(name);
-      open(name, project);
+      await show(name, () => api.projects.load(name));
     } catch (e) {
       report(e);
     }
   }
   // Nothing is written until the first change.
-  if (!store.project) open(name ? await freeName('Untitled carousel') : 'Untitled carousel', newProject());
+  if (!store.project) await show(name ? await freeName('Untitled carousel') : 'Untitled carousel', () => newProject());
 
   canvas.initCanvas({
     openMedia: () => showTab('media'),

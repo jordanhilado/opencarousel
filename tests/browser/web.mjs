@@ -8,8 +8,8 @@
 // dist/ and served on this computer only.
 
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { launch } from './cdp.mjs';
@@ -262,6 +262,187 @@ try {
     assert.equal(left, false);
     await openEditor();
     assert.equal(await page.eval(() => window.opencarousel.library.byPath.has('Imported/sticker 2.png')), false);
+  });
+  await test('an iPhone photo is kept as a JPEG', async () => {
+    if (process.platform !== 'darwin') return console.log('      skipped: only a Mac can make the HEIC');
+    const dir = mkdtempSync(join(tmpdir(), 'opencarousel-heic-'));
+    let heic;
+    try {
+      // Display P3, as iPhones do. There this green has other numbers, about 89, 158, 97.
+      const png = await page.eval(async () => {
+        const canvas = Object.assign(document.createElement('canvas'), { width: 600, height: 400 });
+        const ctx = canvas.getContext('2d', { colorSpace: 'display-p3' });
+        ctx.fillStyle = 'color(display-p3 1 0 0)';
+        ctx.fillRect(0, 0, 300, 400);
+        ctx.fillStyle = 'rgb(60 160 90)';
+        ctx.fillRect(300, 0, 300, 400);
+        return canvas.toDataURL('image/png').split(',')[1];
+      });
+      writeFileSync(join(dir, 'a.png'), Buffer.from(png, 'base64'));
+      execFileSync('sips', ['-s', 'format', 'heic', join(dir, 'a.png'), '--out', join(dir, 'a.heic')], { stdio: 'ignore' });
+      heic = readFileSync(join(dir, 'a.heic')).toString('base64');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+    const seen = await page.eval(async (base64) => {
+      const { api, originalOf } = await import('/js/api.js');
+      const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+      // Safari would open it by itself. Take the way that Chrome, Edge and Firefox need.
+      const { isHeic } = await import('/js/heic.js');
+      const file = new File([bytes], 'IMG_0001.HEIC');
+      const { path } = await api.import(file);
+      const kept = originalOf(path);
+      const bitmap = await createImageBitmap(kept);
+      const canvas = new OffscreenCanvas(600, 400);
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(bitmap, 0, 0);
+      const at = (x) => [...ctx.getImageData(x, 200, 1, 1).data].slice(0, 3);
+      return { heic: await isHeic(file), path, type: kept.type, size: [bitmap.width, bitmap.height], left: at(150), right: at(450) };
+    }, heic);
+    assert.deepEqual([seen.heic, seen.path, seen.type, seen.size], [true, 'Imported/IMG_0001.jpg', 'image/jpeg', [600, 400]]);
+    const near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 14);
+    assert.ok(near(seen.left, [255, 0, 0]), `red stays red, not ${seen.left}`);
+    assert.ok(near(seen.right, [60, 160, 90]), `green is converted from P3, not ${seen.right}`);
+  });
+
+  await test('every project can be found', async () => {
+    const seen = await page.eval(async () => {
+      const { api } = await import('/js/api.js');
+      for (let i = 1; i <= 15; i++) await api.projects.save(`Client ${i}`, structuredClone(window.opencarousel.store.project));
+      const click = async (el) => {
+        el.click();
+        await new Promise((r) => setTimeout(r, 200));
+      };
+      await click(document.querySelector('#topbar .project'));
+      const inMenu = document.querySelectorAll('.menu [role=menuitemcheckbox]').length;
+      await click([...document.querySelectorAll('.menu button')].find((b) => b.textContent.startsWith('All ')));
+      const rows = () => [...document.querySelectorAll('.projects button')].filter((b) => !b.hidden);
+      const all = rows().length;
+      const search = document.querySelector('dialog input[type=search]');
+      search.value = 'client 1';
+      search.dispatchEvent(new Event('input'));
+      const found = rows().length;
+      await click(rows().find((b) => b.textContent.startsWith('Client 1') && !/Client 1\d/.test(b.querySelector('span').textContent)));
+      return { inMenu, all, found, open: window.opencarousel.store.name };
+    });
+    assert.deepEqual(seen, { inMenu: 12, all: 16, found: 7, open: 'Client 1' });
+  });
+
+  await test('a second tab takes a project over without losing anything', async () => {
+    const seen = await page.eval(async () => {
+      const [{ api }, m] = await Promise.all([import('/js/api.js'), import('/js/model.js')]);
+      const until = async (f) => {
+        for (let i = 0; i < 200 && !f(); i++) await new Promise((r) => setTimeout(r, 50));
+        return !!f();
+      };
+      const count = async () => (await api.projects.load('Client 1')).elements.length;
+      const o = window.opencarousel;
+      const before = await count();
+      // Not saved yet when the other tab asks for the project.
+      o.edit((p) => p.elements.push(m.text({ x: 0, y: 0 }, 'from the first tab')));
+      const w = window.open('/app/');
+      const ready = await until(() => w.opencarousel?.store.project && w.document.documentElement.dataset.ready === 'true');
+      const taken = { name: w.opencarousel.store.name, elements: w.opencarousel.store.project.elements.length };
+      const aside = await until(() => document.querySelector('.elsewhere'));
+      // Whatever still happens in the first tab is not saved over the second.
+      o.edit((p) => { p.elements = []; });
+      await o.save();
+      w.opencarousel.edit((p) => p.elements.push(m.text({ x: 0, y: 0 }, 'from the second tab')));
+      await w.opencarousel.save();
+      const after = await count();
+      const secondAside = !!w.document.querySelector('.elsewhere');
+      // Two different projects are fine side by side.
+      await w.opencarousel.openProject('Client 2');
+      w.close();
+      return { ready, taken, aside, before, after, secondAside };
+    });
+    assert.deepEqual(seen, {
+      ready: true, taken: { name: 'Client 1', elements: seen.before + 1 }, aside: true, before: seen.before, after: seen.before + 2, secondAside: false,
+    });
+    await openEditor();
+    assert.equal(await page.eval(() => !!document.querySelector('.elsewhere')), false);
+  });
+
+  await test('a copy brings back the project and its files', async () => {
+    const seen = await page.eval(async () => {
+      const [{ api, originalOf }, { pollLibrary }, m] = await Promise.all([import('/js/api.js'), import('/js/media.js'), import('/js/model.js')]);
+      const o = window.opencarousel;
+      const photo = o.library.items.find((i) => i.kind === 'photo');
+      const clip = o.library.items.find((i) => i.kind === 'video');
+      const project = m.newProject(2);
+      project.elements = [m.media({ x: 0, y: 0 }, photo.path), ...(clip ? [{ ...m.media({ x: 1080, y: 0 }, clip.path, 'video'), video: m.newVideo(2) }] : [])];
+      project.background = { type: 'blur', src: photo.path, blur: 60, dim: 15, color: '#888888' };
+      let file;
+      const make = URL.createObjectURL;
+      URL.createObjectURL = (b) => {
+        file = b;
+        return make.call(URL, b);
+      };
+      const click = HTMLAnchorElement.prototype.click;
+      HTMLAnchorElement.prototype.click = () => {};
+      const saved = await api.copies.save('Beach: day 1', project);
+      Object.assign(URL, { createObjectURL: make });
+      HTMLAnchorElement.prototype.click = click;
+
+      const sizes = project.elements.map((e) => originalOf(e.src).size);
+      // As on another computer: none of the files are there.
+      for (const e of project.elements) await api.media.remove(e.src);
+      const back = await api.copies.open(new File([file], saved.file));
+      await pollLibrary();
+      const again = await api.copies.open(new File([file], saved.file));
+      // Without one of its files, it says so and doesn't pick another.
+      const { unzip, zip } = await import('/js/zip.js');
+      const parts = [...await unzip(file)].filter(([name]) => !name.startsWith('media/1 ')).map(([name, blob]) => ({ name, blob }));
+      const partial = await api.copies.open(new File([await zip(parts)], 'partial.opencarousel'));
+      const broken = await api.copies.open(new File([file.slice(0, file.size - 100)], 'broken.opencarousel')).catch((e) => e.message);
+      return {
+        saved, name: back.name, notes: back.notes, sizes,
+        restored: back.project.elements.map((e) => originalOf(e.src)?.size),
+        background: !!originalOf(back.project.background.src),
+        same: JSON.stringify(again.project) === JSON.stringify(back.project), broken,
+        partial: [partial.notes.length, partial.project.elements[0].src.startsWith('Missing/')],
+      };
+    });
+    assert.deepEqual(seen.saved, { file: 'Beach  day 1.opencarousel', notes: [] });
+    assert.deepEqual([seen.name, seen.notes, seen.background, seen.same], ['Beach: day 1', [], true, true]);
+    assert.deepEqual(seen.restored, seen.sizes);
+    assert.deepEqual(seen.partial, [1, true]);
+    assert.match(seen.broken, /not a copy saved by OpenCarousel, or it is incomplete/);
+  });
+
+  await test('without a video encoder the photo slides are still exported', async () => {
+    const seen = await page.eval(async () => {
+      const [{ api }, m, { openExport }] = await Promise.all([import('/js/api.js'), import('/js/model.js'), import('/js/export.js')]);
+      const o = window.opencarousel;
+      const clip = o.library.items.find((i) => i.kind === 'video');
+      if (!clip) return null;
+      o.edit((p) => {
+        p.slides = [m.newSlide(), m.newSlide(), m.newSlide()];
+        p.elements = [{ ...m.media({ x: 1090, y: 10 }, clip.path, 'video'), video: m.newVideo(2) }];
+      });
+      const status = { ...await api.status(), ffmpeg: null, noVideo: 'No video here.' };
+      openExport(status);
+      const box = document.querySelector('dialog');
+      const warning = box.querySelector('.warn').textContent;
+      const click = HTMLAnchorElement.prototype.click;
+      HTMLAnchorElement.prototype.click = () => {};
+      box.querySelector('.primary').click();
+      for (let i = 0; i < 100 && !/Saved/.test(box.textContent); i++) await new Promise((r) => setTimeout(r, 50));
+      HTMLAnchorElement.prototype.click = click;
+      const done = box.textContent;
+      const url = box.querySelector('a[download]').href;
+      const { unzip } = await import('/js/zip.js');
+      const files = [...(await unzip(await (await fetch(url)).blob())).keys()];
+      box.close();
+      await new Promise((r) => setTimeout(r, 50));
+      o.edit((p) => { p.slides = [p.slides[1]]; p.elements.forEach((e) => { e.x -= 1080; }); });
+      openExport(status);
+      const only = document.querySelector('dialog .primary').disabled;
+      document.querySelector('dialog').close();
+      return { warning, note: /Slide 2 has a clip and is left out/.test(done), files, only };
+    });
+    if (!seen) return console.log('      skipped: this browser can’t encode video');
+    assert.deepEqual(seen, { warning: 'Slide 2 has a clip and is left out. No video here.', note: true, files: ['01.jpg', '03.jpg'], only: true });
   });
 } finally {
   await page.close();

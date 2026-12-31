@@ -179,7 +179,7 @@ export const hasVideo = (project, i) => visibleVideos(project, slideArea(project
 // ------------------------------------------------------------------ export
 
 /** Renders and writes every slide. Returns the server's final report. */
-export async function runExport(project, name, { onProgress = () => {}, signal, limits, reveal = true } = {}) {
+export async function runExport(project, name, { onProgress = () => {}, signal, limits, reveal = true, photosOnly = false } = {}) {
   const n = project.slides.length;
   const { id } = await api.export.start(name, n);
   const cancel = () => api.export.cancel(id).catch(() => {});
@@ -195,6 +195,10 @@ export async function runExport(project, name, { onProgress = () => {}, signal, 
       if (!hasVideo(project, i)) {
         const canvas = await renderSlide(project, i);
         await api.export.photo(id, i + 1, await toBlob(canvas, 'image/jpeg', limits?.jpeg_quality ?? 0.95), signal);
+        continue;
+      }
+      if (photosOnly) {
+        await api.export.skip(id, i + 1);
         continue;
       }
       // The hosted build has no ffmpeg: there the browser encodes the slide itself.
@@ -237,15 +241,20 @@ function problems(project, status) {
   if (unreadable.length) list.push(`${unreadable.length} unreadable ${unreadable.length === 1 ? 'file' : 'files'} will be left out.`);
   if (empty.length) list.push(`${empty.length} empty ${empty.length === 1 ? 'frame' : 'frames'} won’t show.`);
   if (long.length) list.push(`Videos are cut at ${status.limits.max_video_seconds} seconds, Instagram’s limit for one slide.`);
-  return { list, blocked: videos.length > 0 && !status.ffmpeg };
+  return { list, stuck: videos.length > 0 && !status.ffmpeg };
 }
 
 export function openExport(status) {
   stop();
   const project = JSON.parse(JSON.stringify(store.project));
   const n = project.slides.length;
-  const films = project.slides.filter((_, i) => hasVideo(project, i)).length;
-  const { list, blocked } = problems(project, status);
+  const moving = project.slides.map((_, i) => i + 1).filter((i) => hasVideo(project, i - 1));
+  const films = moving.length;
+  const { list, stuck } = problems(project, status);
+  // Without a way to make videos, the hosted build can still export the photos.
+  const photosOnly = stuck && !!status.noVideo && films < n;
+  const blocked = stuck && !photosOnly;
+  const leftOut = photosOnly && films > 0 && `${films === 1 ? 'Slide' : 'Slides'} ${new Intl.ListFormat('en').format(moving.map(String))} ${films === 1 ? 'has a clip and is' : 'have clips and are'} left out.`;
   const abort = new AbortController();
   let running = false;
   const body = h('div.export');
@@ -266,13 +275,13 @@ export function openExport(status) {
     };
     try {
       await save();
-      const result = await runExport(project, store.name, { onProgress, signal: abort.signal, limits: status.limits });
+      const result = await runExport(project, store.name, { onProgress, signal: abort.signal, limits: status.limits, photosOnly });
       running = false;
       body.replaceChildren(
         h('p', {}, `Saved ${result.files.length} ${result.files.length === 1 ? 'file' : 'files'}, numbered in posting order.`),
         h('p.path', {}, result.folder),
         // The hosted build has things to add: what was left out, and the download itself.
-        ...(result.notes?.length ? [h('ul.warn', {}, result.notes.map((t) => h('li', {}, t)))] : []),
+        ...(leftOut || result.notes?.length ? [h('ul.warn', {}, [leftOut, ...(result.notes ?? [])].filter(Boolean).map((t) => h('li', {}, t)))] : []),
         h('div.actions', {},
           result.download && h('a.button', { href: result.download.url, download: result.download.name }, 'Download again'),
           button('Done', () => box.close(), { className: 'button primary' })));
@@ -287,11 +296,11 @@ export function openExport(status) {
   const summary = [films < n && `${n - films} ${n - films === 1 ? 'photo' : 'photos'} (JPEG)`, films && `${films} ${films === 1 ? 'video' : 'videos'} (MP4)`].filter(Boolean).join(' and ');
   body.append(...[
     h('p', {}, `${n} ${n === 1 ? 'slide' : 'slides'} at ${W} × ${heightOf(project)} px: ${summary}.`),
-    blocked && (status.noVideo
-      ? h('div.warn', {}, h('p', {}, status.noVideo))
+    (blocked || leftOut) && (status.noVideo
+      ? h('div.warn', {}, h('p', {}, leftOut ? `${leftOut} ${status.noVideo}` : status.noVideo))
       : h('div.warn', {}, h('p', {}, 'Video slides need ffmpeg, which isn’t installed. Install it, then try again:'), h('pre', {}, status.ffmpegHint))),
     list.length > 0 && h('ul.warn', {}, list.map((t) => h('li', {}, t))),
-    h('div.actions', {}, button('Cancel', () => box.close()), button('Export', start, { className: 'button primary', disabled: blocked })),
+    h('div.actions', {}, button('Cancel', () => box.close()), button(leftOut ? 'Export the photo slides' : 'Export', start, { className: 'button primary', disabled: blocked })),
   ].filter(Boolean));
   box.querySelector('.primary').focus();
 }

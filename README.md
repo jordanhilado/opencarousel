@@ -15,14 +15,16 @@ The editor is the same in all three, and nothing you add is ever uploaded: no ac
 | --- | --- | --- |
 | [Online](https://opencarousel.pages.dev) | In your browser's storage | Making a carousel right now |
 | [Your own copy of the site](#host-it-yourself) | In your browser's storage | Running it under your own address |
-| [The desktop app](#desktop-app) | In a folder on your disk | Big clips, HEIC and HDR, and working straight from a photo folder |
+| [The desktop app](#desktop-app) | In a folder on your disk | Big clips and HDR, and working straight from a photo folder |
 
 ## Online
 
 Open [opencarousel.pages.dev](https://opencarousel.pages.dev), add photos and clips, and export a ZIP. Good to know:
 
 - Projects stay in that browser. Clearing the site's data removes them, and a private window keeps nothing.
+  “Save a copy” in the projects menu makes one file with everything in it, as a backup or for another browser.
 - Slides with a clip need Chrome or Edge on a computer. Slides with only photos export anywhere.
+- HEIC photos from an iPhone work in every browser. All but Safari keep them as JPEGs.
 
 ## Host it yourself
 
@@ -86,7 +88,8 @@ Bug reports, ideas and code are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) gets
 
 [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), whichever you prefer. The fonts in `web/fonts` are under the
 SIL Open Font License, included next to each one. The hosted build alone includes
-[Mediabunny](https://github.com/Vanilagy/mediabunny) under the MPL-2.0, in `site/vendor`. Contributions are accepted
+[Mediabunny](https://github.com/Vanilagy/mediabunny) under the MPL-2.0 and
+[libheif](https://github.com/strukturag/libheif) under the LGPL-3.0, in `site/vendor`. Contributions are accepted
 under the same two licences.
 
 OpenCarousel is not affiliated with Instagram or Meta.

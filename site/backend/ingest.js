@@ -2,6 +2,8 @@
 // Hosted build only: what src/library.rs, src/photo.rs and ffmpeg do when a
 // file is found, done by the browser when a file is added.
 
+import { isHeic, toJpeg } from './heic.js';
+
 const THUMB = 360;
 const PREVIEW = 1600;
 const STRIP_FRAMES = 12;
@@ -63,14 +65,18 @@ async function copies(source, sw, sh, transparent) {
   return { preview: await save(preview), thumb: await save(thumb), canvas: preview };
 }
 
+/** Resolves with `file` too: the photo to keep, which is a JPEG where the browser can't open HEIC. */
 export async function readPhoto(file) {
   let bitmap;
   try {
-    bitmap = await createImageBitmap(file);
-  } catch {
-    throw new Error(/\.hei[cf]$/i.test(file.name)
-      ? `This browser can’t open HEIC photos like ${file.name}. Safari can, or convert it to JPEG first.`
-      : `${file.name} can’t be read as a picture.`);
+    bitmap = await createImageBitmap(file).catch(async (e) => {
+      if (!await isHeic(file)) throw e;
+      file = await toJpeg(file);
+      return createImageBitmap(file);
+    });
+  } catch (e) {
+    console.warn(file.name, e);
+    throw new Error(`${file.name} can’t be read as a picture. It may be damaged.`);
   }
   try {
     const { width, height } = bitmap;
@@ -78,7 +84,7 @@ export async function readPhoto(file) {
     const mayBeSeeThrough = /\.(png|webp)$/i.test(file.name);
     const { alpha, trim } = mayBeSeeThrough ? measure(preview) : { alpha: false, trim: null };
     const made = await copies(preview, preview.width, preview.height, alpha);
-    return { meta: { width, height, alpha, trim }, thumb: made.thumb, preview: made.preview };
+    return { file, meta: { width, height, alpha, trim }, thumb: made.thumb, preview: made.preview };
   } finally {
     bitmap.close();
   }

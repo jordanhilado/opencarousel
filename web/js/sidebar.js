@@ -159,7 +159,7 @@ async function importFiles(files) {
   const paths = [];
   for (const file of files) {
     // Already in the library? Then there's no need for a second copy.
-    const known = library.items.find((i) => i.name === file.name && i.size === file.size);
+    const known = library.items.find((i) => [i, i.from].some((f) => f?.name === file.name && f.size === file.size));
     try {
       paths.push(known ? known.path : (await api.import(file)).path);
     } catch (e) {

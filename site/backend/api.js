@@ -4,6 +4,7 @@
 // IndexedDB. Nothing is sent anywhere.
 
 import { db } from './db.js';
+import { download } from './download.js';
 
 const PHOTO = ['jpg', 'jpeg', 'png', 'webp', 'heic', 'heif'];
 const VIDEO = ['mov', 'mp4', 'm4v'];
@@ -23,6 +24,7 @@ let pending = 0;
 let loading;
 
 function register({ file, thumb, preview, strip, ...item }) {
+  if (items.get(item.path)?.key === item.key) return;
   items.set(item.path, item);
   originals.set(item.path, file);
   const set = (variant, blob) => blob && urls.set(`${item.key}/${variant}`, URL.createObjectURL(blob));
@@ -56,6 +58,18 @@ function load() {
   return loading;
 }
 
+/** Catches up with what other tabs added and removed. */
+async function catchUp() {
+  await load();
+  const stored = new Set(await db.keys('media'));
+  for (const path of [...items.keys()]) if (!stored.has(path)) forget(path);
+  for (const path of stored) {
+    if (items.has(path)) continue;
+    const found = await db.get('media', path);
+    if (found) register(found);
+  }
+}
+
 /** Tells the editor that the library changed, without waiting for its next poll. */
 const announce = () => import('./media.js').then((m) => m.pollLibrary()).catch(() => {});
 
@@ -68,7 +82,7 @@ function unused(name) {
   }
 }
 
-async function importFile(file) {
+export async function importFile(file) {
   await load();
   const kind = kindOf(file.name);
   if (!kind) throw new Error(`${file.name} is not a supported photo or video`);
@@ -77,17 +91,22 @@ async function importFile(file) {
   try {
     const { readPhoto, readVideo } = await import('./ingest.js');
     const made = await (kind === 'photo' ? readPhoto(file) : readVideo(file));
-    const name = unused(safeName(file.name));
+    // What is kept can differ from what was added: HEIC photos become JPEGs.
+    const kept = made.file ?? file;
+    // Another tab may have taken the name meanwhile.
+    await catchUp();
+    const name = unused(safeName(kept.name));
     const path = `${FOLDER}/${name}`;
     await db.put('media', path, {
       path, name, folder: FOLDER, kind,
       key: crypto.randomUUID().replaceAll('-', ''),
-      size: file.size, modified: file.lastModified, added: Date.now(),
+      size: kept.size, modified: file.lastModified, added: Date.now(),
+      from: { name: file.name, size: file.size },
       width: 0, height: 0, alpha: false, trim: null,
       duration: 0, fps: 0, rotation: 0, audio: false, hdr: false,
       ready: true, proxy: kind === 'video', error: null,
       ...made.meta,
-      file, thumb: made.thumb, preview: made.preview, strip: made.strip,
+      file: kept, thumb: made.thumb, preview: made.preview, strip: made.strip,
     });
     // Read it back: the stored copy stays readable if the file on disk moves.
     register(await db.get('media', path));
@@ -145,8 +164,10 @@ const documents = (kind) => {
 const fontUrls = new Map();
 const describe = ({ family, weight, italic, file }) => ({ family, weight, italic, file });
 
+export const storedFonts = () => db.all('fonts');
+
 async function userFonts() {
-  const list = await db.all('fonts');
+  const list = await storedFonts();
   for (const font of list) if (!fontUrls.has(font.file)) fontUrls.set(font.file, URL.createObjectURL(font.bytes));
   return list.map(describe).sort((a, b) => a.family.localeCompare(b.family) || a.weight - b.weight || a.italic - b.italic);
 }
@@ -201,7 +222,7 @@ async function status() {
     ffmpeg: video ? 'WebCodecs' : null,
     ffmpegHint: '',
     noVideo: video ? undefined
-      : 'This browser can’t encode video, so slides with clips can’t be exported here. A current Chrome or Edge on a computer can, and so can the desktop app. Photos work everywhere.',
+      : 'This browser can’t export slides with clips. Slides with only photos work. For the clips, choose “Save a copy” in the projects menu and open the copy in Chrome or Edge on a computer.',
     limits,
   };
 }
@@ -210,7 +231,6 @@ async function status() {
 
 const jobs = new Map();
 let nextJob = 0;
-let lastDownload;
 
 function jobOf(id) {
   const job = jobs.get(id);
@@ -223,7 +243,7 @@ const fileName = (slide, ext) => `${String(slide).padStart(2, '0')}.${ext}`;
 const exporter = {
   async start(project, slides) {
     const id = ++nextJob;
-    jobs.set(id, { name: safeName(project), progress: new Array(slides).fill(0), files: new Array(slides), notes: new Set() });
+    jobs.set(id, { name: safeName(project), progress: new Array(slides).fill(0), files: new Array(slides).fill(undefined), notes: new Set() });
     return { id };
   },
   async progress(id) {
@@ -236,6 +256,13 @@ const exporter = {
   async photo(id, slide, blob) {
     const job = jobOf(id);
     job.files[slide - 1] = { name: fileName(slide, 'jpg'), blob };
+    job.progress[slide - 1] = 1;
+    return null;
+  },
+  /** Leaves a slide out, for browsers that can't encode video. The others keep their numbers. */
+  async skip(id, slide) {
+    const job = jobOf(id);
+    job.files[slide - 1] = null;
     job.progress[slide - 1] = 1;
     return null;
   },
@@ -255,23 +282,19 @@ const exporter = {
   },
   async finish(id) {
     const job = jobOf(id);
-    const missing = job.files.findIndex((f) => !f);
-    if (missing >= 0 || !job.files.length) throw new Error(`slide ${missing + 1} is missing`);
+    const missing = job.files.findIndex((f) => f === undefined);
+    if (missing >= 0) throw new Error(`slide ${missing + 1} is missing`);
+    const files = job.files.filter(Boolean);
     const { zip } = await import('./zip.js');
-    const archive = await zip(job.files);
+    const archive = await zip(files);
     jobs.delete(id);
-    if (lastDownload) URL.revokeObjectURL(lastDownload);
-    lastDownload = URL.createObjectURL(archive);
     const name = `${job.name}.zip`;
-    const link = Object.assign(document.createElement('a'), { href: lastDownload, download: name, hidden: true });
-    document.body.append(link);
-    link.click();
-    link.remove();
+    const url = download(archive, name);
     return {
       slides: job.progress, error: null,
-      files: job.files.map((f) => f.name),
+      files: files.map((f) => f.name),
       folder: `Downloaded as “${name}”. Unzip it to get the files.`,
-      download: { url: lastDownload, name },
+      download: { url, name },
       notes: [...job.notes],
     };
   },
@@ -286,7 +309,7 @@ export const api = {
     await load();
     return { revision, busy: pending > 0, pending, items: Number(since) === revision ? undefined : [...items.values()] };
   },
-  rescan: async () => null,
+  rescan: catchUp,
   import: importFile,
   media: {
     async remove(path) {
@@ -308,4 +331,8 @@ export const api = {
     url: (font) => fontUrls.get(font.file) ?? '',
   },
   export: exporter,
+  copies: {
+    save: async (name, project) => (await import('./copies.js')).save(name, project),
+    open: async (file) => (await import('./copies.js')).open(file),
+  },
 };

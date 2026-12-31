@@ -117,6 +117,13 @@ export function select(ids, { add = false, toggle = false, single = false } = {}
 
 let timer;
 let saving = Promise.resolve();
+let paused = false;
+
+/** Stops saving for good: another tab has the project now. See tabs.js. */
+export function pause() {
+  paused = true;
+  clearTimeout(timer);
+}
 
 function setSaved(state, error = '') {
   store.saved = state;
@@ -134,7 +141,7 @@ function scheduleSave() {
 export function save() {
   clearTimeout(timer);
   saving = saving.then(async () => {
-    if (store.saved === 'saved') return;
+    if (store.saved === 'saved' || paused) return;
     const state = history[at];
     const { name } = store;
     setSaved('saving');
@@ -151,7 +158,7 @@ export function save() {
 
 export function flushOnExit() {
   addEventListener('beforeunload', (e) => {
-    if (store.saved === 'saved') return;
+    if (store.saved === 'saved' || paused) return;
     save();
     e.preventDefault();
   });

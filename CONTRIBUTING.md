@@ -44,8 +44,9 @@ in `tests/snapshots`. The browser test compares exported video with the canvas p
 - **Local only.** No network requests, no telemetry. The hosted build loads its own files and nothing else, and
   its `_headers` forbid every other connection.
 - **Source media is read-only.** Nothing may change or delete a user's photos and videos.
-- **No frontend dependencies**, and few in Rust. New ones need a licence that `deny.toml` allows. The one
-  exception is Mediabunny in `site/vendor`, which only the hosted build loads, to export video without ffmpeg.
+- **No frontend dependencies**, and few in Rust. New ones need a licence that `deny.toml` allows. The two
+  exceptions are in `site/vendor`, and only the hosted build loads them: Mediabunny, to export video without
+  ffmpeg, and libheif, to open HEIC photos.
 - **One renderer.** The editor, the preview and the export all draw with `web/js/render.js`.
 - **No personal files.** Don't commit photos, clips or projects. Test media is generated.
 - **Original work.** Don't copy designs, templates or assets from other apps.
