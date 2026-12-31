@@ -460,7 +460,7 @@ function textSections(els) {
           const family = await addFont(file);
           applyTextStyle({ font: family });
           commit();
-          toast(`Added ${family}. It’s stored in “OpenScroll Fonts”.`);
+          toast(`Added ${family}. It’s stored in “OpenCarousel Fonts”.`);
         } catch (e) {
           report(e);
         }

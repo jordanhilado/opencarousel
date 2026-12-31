@@ -40,18 +40,18 @@ async function test(name, f) {
     failed++;
     page.errors.length = 0;
     console.log(`FAIL  ${name}\n${e.stack}`);
-    writeFileSync(join(tmpdir(), `openscroll-web-${name.replace(/\W+/g, '-')}.png`), await page.screenshot());
+    writeFileSync(join(tmpdir(), `opencarousel-web-${name.replace(/\W+/g, '-')}.png`), await page.screenshot());
   }
 }
 
 async function openEditor() {
   await page.goto(`${url}/app/`);
-  await page.until(() => window.openscroll?.store.project && window.openscroll.library.revision >= 0 && document.querySelector('#stage canvas'), 'the editor');
+  await page.until(() => window.opencarousel?.store.project && window.opencarousel.library.revision >= 0 && document.querySelector('#stage canvas'), 'the editor');
 }
 
 /** Exports the open project and reads the ZIP it would have downloaded. */
 const exportAll = () => page.eval(async () => {
-  const o = window.openscroll;
+  const o = window.opencarousel;
   const { api } = await import('/js/api.js');
   const click = HTMLAnchorElement.prototype.click;
   let downloaded = null;
@@ -148,9 +148,9 @@ try {
     const state = await page.eval(async () => {
       const { api } = await import('/js/api.js');
       const status = await api.status();
-      return { hosted: status.hosted, slides: status.limits.max_slides, items: window.openscroll.library.items.length, title: document.title };
+      return { hosted: status.hosted, slides: status.limits.max_slides, items: window.opencarousel.library.items.length, title: document.title };
     });
-    assert.deepEqual(state, { hosted: true, slides: 20, items: 0, title: 'Untitled carousel – OpenScroll' });
+    assert.deepEqual(state, { hosted: true, slides: 20, items: 0, title: 'Untitled carousel – OpenCarousel' });
   });
 
   await test('photos are kept in the browser, and so is the project', async () => {
@@ -166,7 +166,7 @@ try {
       await api.import(new File([blob], 'sticker.png', { type: 'image/png' }));
       await api.import(new File([blob], 'sticker.png', { type: 'image/png' }));
       await pollLibrary();
-      const o = window.openscroll;
+      const o = window.opencarousel;
       const [a, b] = o.library.items;
       o.commands.addElements([
         m.media({ x: 80, y: 150, w: 1500, h: 1050 }, a.path, a.kind),
@@ -176,7 +176,7 @@ try {
       await o.save();
     });
     const read = () => page.eval(() => {
-      const o = window.openscroll;
+      const o = window.opencarousel;
       const sticker = o.library.byPath.get('Imported/sticker.png');
       return {
         names: o.library.items.map((i) => i.name), elements: o.store.project.elements.length,
@@ -191,7 +191,7 @@ try {
     assert.deepEqual(before.sticker, [true, [0.25, 0.2, 0.5, 0.5]]);
     assert.ok(before.thumb, 'the library shows thumbnails');
     await openEditor();
-    await page.until(() => window.openscroll.library.items.length === 8 && window.openscroll.store.project.elements.length === 3, 'the saved project');
+    await page.until(() => window.opencarousel.library.items.length === 8 && window.opencarousel.store.project.elements.length === 3, 'the saved project');
     assert.deepEqual(await read(), before);
   });
 
@@ -231,7 +231,7 @@ try {
       await output.finalize();
       const { path } = await api.import(new File([output.target.buffer], 'clip.mp4', { type: 'video/mp4' }));
       await pollLibrary();
-      const o = window.openscroll;
+      const o = window.opencarousel;
       const item = o.library.byPath.get(path);
       if (!(item.audio && Math.abs(item.duration - 4) < 0.2 && item.width === 640)) throw new Error(`The clip was read wrong: ${JSON.stringify(item)}`);
       // On slide 2, from second 1 to 3 at double speed: one second that loops, green then blue.
@@ -257,11 +257,11 @@ try {
       const [{ api }, { pollLibrary }] = await Promise.all([import('/js/api.js'), import('/js/media.js')]);
       await api.media.remove('Imported/sticker 2.png');
       await pollLibrary();
-      return window.openscroll.library.items.some((i) => i.name === 'sticker 2.png');
+      return window.opencarousel.library.items.some((i) => i.name === 'sticker 2.png');
     });
     assert.equal(left, false);
     await openEditor();
-    assert.equal(await page.eval(() => window.openscroll.library.byPath.has('Imported/sticker 2.png')), false);
+    assert.equal(await page.eval(() => window.opencarousel.library.byPath.has('Imported/sticker 2.png')), false);
   });
 } finally {
   await page.close();

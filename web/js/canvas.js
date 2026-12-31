@@ -19,7 +19,7 @@ const HANDLE = 9;
 const canvas = document.getElementById('canvas');
 const ctx = canvas.getContext('2d');
 export const view = { x: 0, y: 0, zoom: 0.3 };
-export const options = { safe: false, grid: false, snap: true, ...JSON.parse(localStorage.getItem('openscroll.view') ?? '{}') };
+export const options = { safe: false, grid: false, snap: true, ...JSON.parse(localStorage.getItem('opencarousel.view') ?? '{}') };
 
 let crop = null; // id of the frame being cropped
 let drag = null; // the pointer interaction in progress
@@ -35,7 +35,7 @@ export const cropping = () => store.project.elements.find((e) => e.id === crop);
 
 export function setOption(key, value) {
   options[key] = value;
-  localStorage.setItem('openscroll.view', JSON.stringify(options));
+  localStorage.setItem('opencarousel.view', JSON.stringify(options));
   invalidate();
 }
 

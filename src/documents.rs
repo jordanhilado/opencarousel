@@ -95,7 +95,7 @@ mod tests {
     use serde_json::json;
 
     fn store(dir: &Path) -> Store {
-        Store::new(dir.join("docs"), ".openscroll.json", dir.join("trash"))
+        Store::new(dir.join("docs"), ".opencarousel.json", dir.join("trash"))
     }
 
     #[test]
@@ -115,7 +115,7 @@ mod tests {
 
         s.delete("three").unwrap();
         assert!(s.load("three").is_err());
-        assert!(dir.path().join("trash/three.openscroll.json").exists());
+        assert!(dir.path().join("trash/three.opencarousel.json").exists());
     }
 
     #[test]

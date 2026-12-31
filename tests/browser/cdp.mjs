@@ -19,7 +19,7 @@ const CANDIDATES = [
 export async function launch({ width = 1440, height = 900, scale = 1 } = {}) {
   const program = CANDIDATES.find((p) => p && existsSync(p));
   if (!program) throw new Error('No Chrome found. Set CHROME to its path.');
-  const profile = mkdtempSync(join(tmpdir(), 'openscroll-chrome-'));
+  const profile = mkdtempSync(join(tmpdir(), 'opencarousel-chrome-'));
   const child = spawn(program, [
     '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, `--window-size=${width},${height}`,
     `--force-device-scale-factor=${scale}`, '--no-first-run', '--no-default-browser-check', '--autoplay-policy=no-user-gesture-required',

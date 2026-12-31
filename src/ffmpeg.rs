@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Everything that runs the system's `ffmpeg` and `ffprobe`.
 //!
-//! OpenScroll never bundles ffmpeg. [`Ffmpeg::locate`] finds it, [`Ffmpeg::probe`]
+//! OpenCarousel never bundles ffmpeg. [`Ffmpeg::locate`] finds it, [`Ffmpeg::probe`]
 //! reads metadata, the `make_*` methods produce cached editing copies and
 //! [`Ffmpeg::encode`] runs an export built by [`crate::filtergraph`].
 

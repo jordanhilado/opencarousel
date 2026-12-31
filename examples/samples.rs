@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Generates a small folder of placeholder media for trying OpenScroll and for
+//! Generates a small folder of placeholder media for trying OpenCarousel and for
 //! the browser test: `cargo run --release --example samples -- demo`.
 //!
 //! Everything is computed, so there is nothing to license. With ffmpeg on the

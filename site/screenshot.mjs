@@ -30,7 +30,7 @@ const url = await new Promise((resolve, reject) => {
 const page = await launch({ width: 1440, height: 810, scale: 1.5 });
 try {
   await page.goto(`${url}/app/`);
-  await page.until(() => window.openscroll?.store.project && document.querySelector('#stage canvas'), 'the editor');
+  await page.until(() => window.opencarousel?.store.project && document.querySelector('#stage canvas'), 'the editor');
   await page.eval(async () => {
     const [{ api }, { pollLibrary }, m] = await Promise.all([import('/js/api.js'), import('/js/media.js'), import('/js/model.js')]);
     await api.samples();
@@ -53,11 +53,11 @@ try {
       m.text({ x: 4700, y: 1090 }, 'until next year', { font: 'Inter', size: 50, weight: 700 }, { bg: { ...m.newTextBackground(), color: '#ffffff', radius: 46, padX: 40, padY: 18 } }),
     ];
     await api.projects.save('Last summer', project);
-    await window.openscroll.openProject('Last summer');
+    await window.opencarousel.openProject('Last summer');
     await document.fonts.ready;
     // The print across slides 4 and 5 is selected, so the panel on the right has something to show.
-    window.openscroll.select([project.elements[10].id]);
-    window.openscroll.canvas.zoomToFit();
+    window.opencarousel.select([project.elements[10].id]);
+    window.opencarousel.canvas.zoomToFit();
   });
   await page.until(() => [...document.querySelectorAll('.tiles img')].every((i) => i.complete) && document.fonts.status === 'loaded', 'the pictures');
   await new Promise((r) => setTimeout(r, 800));

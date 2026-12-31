@@ -6,11 +6,37 @@ use std::{
     path::{Component, Path, PathBuf},
 };
 
-pub const CACHE_DIR: &str = ".openscroll-cache";
-pub const EXPORT_DIR: &str = "OpenScroll Exports";
-pub const TEMPLATES_DIR: &str = "OpenScroll Templates";
-pub const FONTS_DIR: &str = "OpenScroll Fonts";
+pub const CACHE_DIR: &str = ".opencarousel-cache";
+pub const EXPORT_DIR: &str = "OpenCarousel Exports";
+pub const TEMPLATES_DIR: &str = "OpenCarousel Templates";
+pub const FONTS_DIR: &str = "OpenCarousel Fonts";
 pub const IMPORT_DIR: &str = "Imported";
+pub const PROJECT_SUFFIX: &str = ".opencarousel.json";
+
+/// Gives what the app saved under its first name, OpenScroll, its present name.
+/// Nothing is ever replaced: where both names exist, the old one stays as it is.
+pub fn adopt_old_names(root: &Path) {
+    let rename = |from: &str, to: &str| {
+        let (from, to) = (root.join(from), root.join(to));
+        if from.exists() && !to.exists() {
+            if let Err(e) = fs::rename(&from, &to) {
+                eprintln!("Can't rename {} to {}: {e}", from.display(), to.display());
+            }
+        }
+    };
+    rename(".openscroll-cache", CACHE_DIR);
+    rename("OpenScroll Exports", EXPORT_DIR);
+    rename("OpenScroll Templates", TEMPLATES_DIR);
+    rename("OpenScroll Fonts", FONTS_DIR);
+    for entry in fs::read_dir(root).into_iter().flatten().flatten() {
+        let Ok(file) = entry.file_name().into_string() else {
+            continue;
+        };
+        if let Some(name) = file.strip_suffix(".openscroll.json") {
+            rename(&file, &format!("{name}{PROJECT_SUFFIX}"));
+        }
+    }
+}
 
 /// `fs::canonicalize` without Windows' `\\?\` prefix, which ffmpeg dislikes.
 pub fn canonical(path: &Path) -> io::Result<PathBuf> {
@@ -144,6 +170,29 @@ mod tests {
         fs::write(base.join("secret.txt"), "x").unwrap();
         std::os::unix::fs::symlink(base.join("secret.txt"), root.join("link.jpg")).unwrap();
         assert_eq!(resolve(&root, "link.jpg"), None);
+    }
+
+    #[test]
+    fn files_from_openscroll_get_the_new_names() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        fs::create_dir_all(root.join(".openscroll-cache/trash")).unwrap();
+        fs::create_dir_all(root.join("OpenScroll Fonts")).unwrap();
+        fs::write(root.join("OpenScroll Fonts/a.ttf"), "font").unwrap();
+        fs::write(root.join("Trip.openscroll.json"), "trip").unwrap();
+        fs::write(root.join("Both.openscroll.json"), "old").unwrap();
+        fs::write(root.join("Both.opencarousel.json"), "new").unwrap();
+
+        adopt_old_names(root);
+        adopt_old_names(root);
+
+        let read = |name: &str| fs::read_to_string(root.join(name)).unwrap();
+        assert!(root.join(CACHE_DIR).join("trash").is_dir());
+        assert_eq!(read("OpenCarousel Fonts/a.ttf"), "font");
+        assert_eq!(read("Trip.opencarousel.json"), "trip");
+        assert!(!root.join("Trip.openscroll.json").exists());
+        assert_eq!(read("Both.openscroll.json"), "old", "must not overwrite");
+        assert_eq!(read("Both.opencarousel.json"), "new");
     }
 
     #[test]

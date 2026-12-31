@@ -13,7 +13,7 @@ import { h, iconButton, menu, toast } from './ui.js';
 
 const root = document.getElementById('slidebar');
 const HEIGHT = 58;
-const DRAG = 'application/x-openscroll-slide';
+const DRAG = 'application/x-opencarousel-slide';
 const list = h('div.slides', { role: 'list' });
 let timer;
 

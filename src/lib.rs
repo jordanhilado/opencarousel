@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! OpenScroll's local server. See `docs/ARCHITECTURE.md` for the big picture.
+//! OpenCarousel's local server. See `docs/ARCHITECTURE.md` for the big picture.
 //!
 //! The binary serves an embedded web editor on 127.0.0.1 and does the work a
 //! browser can't: scanning folders, caching previews, saving files and driving
@@ -40,10 +40,11 @@ impl App {
         let root =
             paths::canonical(folder).with_context(|| format!("can't open folder {}", folder.display()))?;
         anyhow::ensure!(root.is_dir(), "{} is not a folder", root.display());
+        paths::adopt_old_names(&root);
         let trash = root.join(paths::CACHE_DIR).join("trash");
         Ok(Arc::new(Self {
             library: Arc::new(library::Library::new(&root)),
-            projects: documents::Store::new(root.clone(), ".openscroll.json", trash.clone()),
+            projects: documents::Store::new(root.clone(), paths::PROJECT_SUFFIX, trash.clone()),
             templates: documents::Store::new(root.join(paths::TEMPLATES_DIR), ".json", trash),
             exports: export::Exports::default(),
             ffmpeg: RwLock::new(ffmpeg::Ffmpeg::locate().map(Arc::new)),

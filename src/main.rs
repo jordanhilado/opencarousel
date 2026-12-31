@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 use std::{net::SocketAddr, path::PathBuf, process::ExitCode};
 
-use openscroll::{platform, server, App};
+use opencarousel::{platform, server, App};
 
 const USAGE: &str = "\
-OpenScroll - design seamless Instagram carousels, locally
+OpenCarousel - design seamless Instagram carousels, locally
 
 USAGE:
-    openscroll [FOLDER] [--port 7878] [--no-open]
+    opencarousel [FOLDER] [--port 7878] [--no-open]
 
 ARGS:
     FOLDER         Folder with your photos and videos (default: current folder)
@@ -36,7 +36,7 @@ fn parse_args(args: impl Iterator<Item = std::ffi::OsString>) -> Result<Option<A
                 return Ok(None);
             }
             Some("-V" | "--version") => {
-                println!("openscroll {}", env!("CARGO_PKG_VERSION"));
+                println!("opencarousel {}", env!("CARGO_PKG_VERSION"));
                 return Ok(None);
             }
             Some("--no-open") => open = false,
@@ -79,7 +79,7 @@ async fn run(args: Args) -> anyhow::Result<()> {
         .map_err(|e| anyhow::anyhow!("can't listen on port {}: {e}", args.port.unwrap_or(7878)))?;
     let addr: SocketAddr = listener.local_addr()?;
     let url = format!("http://{addr}/");
-    println!("OpenScroll is running at {url}");
+    println!("OpenCarousel is running at {url}");
     println!("Folder: {}", app.root().display());
     println!("Press Ctrl+C to quit.");
 

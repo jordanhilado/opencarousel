@@ -16,7 +16,7 @@ const TABS = [
   ['media', 'Media', mediaTab], ['layouts', 'Layouts', layoutsTab], ['text', 'Text', textTab],
   ['shapes', 'Shapes', shapesTab], ['layers', 'Layers', layersTab],
 ];
-const DRAG_TYPE = 'application/x-openscroll-media';
+const DRAG_TYPE = 'application/x-opencarousel-media';
 const root = document.getElementById('sidebar');
 const panels = {};
 let current = 'media';
@@ -433,18 +433,18 @@ function layerRow(el, index) {
       e.stopPropagation();
     },
     ondragstart: (e) => {
-      e.dataTransfer.setData('application/x-openscroll-layer', el.id);
+      e.dataTransfer.setData('application/x-opencarousel-layer', el.id);
       e.dataTransfer.effectAllowed = 'move';
     },
     ondragover: (e) => {
-      if (!e.dataTransfer.types.includes('application/x-openscroll-layer')) return;
+      if (!e.dataTransfer.types.includes('application/x-opencarousel-layer')) return;
       e.preventDefault();
       const r = row.getBoundingClientRect();
       row.dataset.drop = e.clientY < r.top + r.height / 2 ? 'above' : 'below';
     },
     ondragleave: () => delete row.dataset.drop,
     ondrop: (e) => {
-      const id = e.dataTransfer.getData('application/x-openscroll-layer');
+      const id = e.dataTransfer.getData('application/x-opencarousel-layer');
       const above = row.dataset.drop === 'above';
       delete row.dataset.drop;
       if (!id || id === el.id) return;

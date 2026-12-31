@@ -2,7 +2,7 @@
 // Hosted build only: everything the desktop app keeps in a folder lives in
 // IndexedDB here, in this browser and nowhere else.
 
-const NAME = 'openscroll';
+const NAME = 'opencarousel';
 const STORES = ['documents', 'media', 'fonts'];
 let opening;
 
@@ -13,8 +13,8 @@ function open() {
       for (const store of STORES) request.result.createObjectStore(store);
     };
     request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(new Error('This browser won’t let OpenScroll store anything. Private windows often don’t.'));
-    request.onblocked = () => reject(new Error('OpenScroll is open in another tab that needs reloading first.'));
+    request.onerror = () => reject(new Error('This browser won’t let OpenCarousel store anything. Private windows often don’t.'));
+    request.onblocked = () => reject(new Error('OpenCarousel is open in another tab that needs reloading first.'));
   });
   return opening;
 }
@@ -29,7 +29,7 @@ async function run(store, mode, work) {
     tx.onabort = tx.onerror = () => {
       const full = tx.error?.name === 'QuotaExceededError';
       reject(new Error(full
-        ? 'This browser has no room left for OpenScroll. Remove some files from the library, then try again.'
+        ? 'This browser has no room left for OpenCarousel. Remove some files from the library, then try again.'
         : `The browser couldn’t save that: ${tx.error?.message ?? 'unknown error'}`));
     };
   });

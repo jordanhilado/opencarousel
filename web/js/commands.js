@@ -10,7 +10,7 @@ import { fitTextBox } from './richtext.js';
 import { commit, edit, select, selected, store } from './store.js';
 
 const { W } = model;
-const CLIP = 'openscroll/elements';
+const CLIP = 'opencarousel/elements';
 let clipboard = null;
 
 export function addElements(elements, { selectThem = true } = {}) {

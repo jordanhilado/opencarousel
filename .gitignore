@@ -3,13 +3,13 @@
 .DS_Store
 Thumbs.db
 
-# User data created by OpenScroll. None of this belongs in the repo.
-.openscroll-cache/
-OpenScroll Exports/
-OpenScroll Templates/
-OpenScroll Fonts/
+# User data created by OpenCarousel. None of this belongs in the repo.
+.opencarousel-cache/
+OpenCarousel Exports/
+OpenCarousel Templates/
+OpenCarousel Fonts/
 Imported/
-*.openscroll.json
+*.opencarousel.json
 
 # JSON is ignored by default so a stray project file can't be committed.
 *.json

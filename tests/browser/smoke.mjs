@@ -16,11 +16,11 @@ import { launch } from './cdp.mjs';
 
 const root = new URL('../../', import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1');
 const exe = process.platform === 'win32' ? '.exe' : '';
-const target = process.env.OPENSCROLL_TARGET ?? join(root, 'target/release');
-const folder = mkdtempSync(join(tmpdir(), 'openscroll-smoke-'));
+const target = process.env.OPENCAROUSEL_TARGET ?? join(root, 'target/release');
+const folder = mkdtempSync(join(tmpdir(), 'opencarousel-smoke-'));
 execFileSync(join(target, `examples/samples${exe}`), [folder], { stdio: 'ignore' });
 
-const server = spawn(join(target, `openscroll${exe}`), [folder, '--no-open', '--port', '7990'], { stdio: ['ignore', 'pipe', 'inherit'] });
+const server = spawn(join(target, `opencarousel${exe}`), [folder, '--no-open', '--port', '7990'], { stdio: ['ignore', 'pipe', 'inherit'] });
 const url = await new Promise((resolve, reject) => {
   let out = '';
   server.stdout.on('data', (d) => {
@@ -42,7 +42,7 @@ async function test(name, f) {
   const start = Date.now();
   try {
     await page.eval(() => {
-      const o = window.openscroll;
+      const o = window.opencarousel;
       document.querySelectorAll('dialog').forEach((d) => d.close());
       o.canvas.endCrop();
       o.edit((p) => { p.elements = []; p.slides = p.slides.slice(0, 3); while (p.slides.length < 3) p.slides.push({ id: `s${p.slides.length}`, bg: null }); p.background = { type: 'solid', color: '#ffffff' }; });
@@ -57,21 +57,21 @@ async function test(name, f) {
     failed++;
     page.errors.length = 0;
     console.log(`FAIL  ${name}\n${e.stack}`);
-    writeFileSync(join(tmpdir(), `openscroll-${name.replace(/\W+/g, '-')}.png`), await page.screenshot());
+    writeFileSync(join(tmpdir(), `opencarousel-${name.replace(/\W+/g, '-')}.png`), await page.screenshot());
   }
 }
 
 /** Window coordinates of a point on the strip. */
 const at = (x, y) => page.eval((x, y) => {
-  const { view } = window.openscroll.canvas;
+  const { view } = window.opencarousel.canvas;
   const r = document.querySelector('#stage canvas').getBoundingClientRect();
   return [r.left + (x - view.x) * view.zoom, r.top + (y - view.y) * view.zoom];
 }, x, y);
-const project = () => page.eval(() => window.openscroll.store.project);
-const selection = () => page.eval(() => [...window.openscroll.store.selection]);
+const project = () => page.eval(() => window.opencarousel.store.project);
+const selection = () => page.eval(() => [...window.opencarousel.store.selection]);
 const add = (list, selectThem = false) => page.eval(async (list, selectThem) => {
   const m = await import('/js/model.js');
-  const { commands, library } = window.openscroll;
+  const { commands, library } = window.opencarousel;
   const made = list.map(({ make, box, arg, style, ...rest }) => {
     const el = make === 'media' ? m.media(box, arg, library.byPath.get(arg).kind) : m[make](box, arg, ...(style ? [style] : []));
     if (el.kind === 'video') el.video = m.newVideo(library.byPath.get(arg).duration);
@@ -86,12 +86,12 @@ const settle = () => new Promise((r) => setTimeout(r, 150));
 
 try {
   await page.goto(url);
-  await page.until(() => document.documentElement.dataset.ready === 'true' && window.openscroll.library.items.length > 5
-    && window.openscroll.library.items.every((i) => i.ready), 'the library');
+  await page.until(() => document.documentElement.dataset.ready === 'true' && window.opencarousel.library.items.length > 5
+    && window.opencarousel.library.items.every((i) => i.ready), 'the library');
 
   await test('drag, resize and rotate', async () => {
     const [id] = await add([{ make: 'media', box: { x: 300, y: 300, w: 400, h: 500 }, arg: 'Photos/dawn.jpg' }]);
-    await page.eval(() => window.openscroll.canvas.setOption('snap', false));
+    await page.eval(() => window.opencarousel.canvas.setOption('snap', false));
     await dragOn(500, 550, 700, 650);
     let [el] = (await project()).elements;
     near(el.x, 500); near(el.y, 400);
@@ -176,7 +176,7 @@ try {
     assert.equal(el.runs.map((r) => r.t).join(''), 'Hello big world\ntwo');
     const { w, h } = el;
     // Dragging a side handle wraps the text instead of stretching it.
-    await page.eval(() => window.openscroll.canvas.setOption('snap', false));
+    await page.eval(() => window.opencarousel.canvas.setOption('snap', false));
     await dragOn(el.x + el.w, el.y + el.h / 2, el.x + el.w * 0.7, el.y + el.h / 2);
     [el] = (await project()).elements;
     assert.equal(el.auto, false);
@@ -194,7 +194,7 @@ try {
         const el = m.text({ x: 100, y: 100 }, '3:29', { font: 'Anton', size: 300, weight: 400, color: '#ff0000', thickness });
         fitTextBox?.(el);
         const ctx = Object.assign(document.createElement('canvas'), { width: 1080, height: 600 }).getContext('2d');
-        drawStrip(ctx, { ...window.openscroll.store.project, elements: [el] }, {}, { x: 0, y: 0, scale: 1 }, { background: false });
+        drawStrip(ctx, { ...window.opencarousel.store.project, elements: [el] }, {}, { x: 0, y: 0, scale: 1 }, { background: false });
         return ctx.getImageData(0, 0, 1080, 600).data.reduce((sum, v, i) => sum + (i % 4 === 3 ? v : 0), 0);
       });
     });
@@ -203,7 +203,7 @@ try {
 
   await test('copy and paste', async () => {
     const o = await page.eval(() => {
-      const { commands, store } = window.openscroll;
+      const { commands, store } = window.opencarousel;
       return [typeof commands.copySelected, store.project.elements.length];
     });
     assert.deepEqual(o, ['function', 0]);
@@ -220,7 +220,7 @@ try {
   await test('slides', async () => {
     await add([{ make: 'shape', box: { x: 1180, y: 100, w: 200, h: 200 }, arg: 'rect' }]);
     const r = await page.eval(async () => {
-      const { store, edit } = window.openscroll;
+      const { store, edit } = window.opencarousel;
       const m = await import('/js/model.js');
       const look = () => [store.project.slides.length, store.project.elements.map((e) => e.x)];
       const out = [];
@@ -263,7 +263,7 @@ try {
       { make: 'text', box: { x: 1300, y: 800, w: 10 }, arg: 'Title', style: { size: 100 } },
     ]);
     for (const set of [[], ...ids.map((i) => [i]), ids]) {
-      await page.eval((s) => window.openscroll.select(s), set);
+      await page.eval((s) => window.opencarousel.select(s), set);
       await settle();
       assert.doesNotMatch(await page.eval(() => document.body.innerText), /\b(false|undefined|null|NaN)\b/);
     }
@@ -283,7 +283,7 @@ try {
   await test('layouts and formats', async () => {
     const r = await page.eval(async () => {
       const { LAYOUTS, SHAPES, TEXT_PRESETS, buildLayout } = await import('/js/layouts.js');
-      const { commands: c, store, edit } = window.openscroll;
+      const { commands: c, store, edit } = window.opencarousel;
       const { setFormat } = await import('/js/model.js');
       for (const l of LAYOUTS) c.insertLayout(buildLayout(l));
       for (const l of [...SHAPES, ...TEXT_PRESETS]) c.insertLayout(l.build);
@@ -299,7 +299,7 @@ try {
     await add([{ make: 'media', box: { x: 0, y: 0, w: 1600, h: 1350 }, arg: 'Clips/wide.mp4' }]);
     await settle();
     await page.key('p');
-    await page.until(() => window.openscroll.anyPlaying(), 'playback');
+    await page.until(() => window.opencarousel.anyPlaying(), 'playback');
     await page.key('p');
   });
 
@@ -314,14 +314,14 @@ try {
 
   await test('autosave and reload', async () => {
     await add([{ make: 'text', box: { x: 100, y: 100, w: 10 }, arg: 'Saved', style: { size: 90 } }]);
-    await page.eval(() => window.openscroll.save());
-    const file = join(folder, 'Untitled carousel.openscroll.json');
+    await page.eval(() => window.opencarousel.save());
+    const file = join(folder, 'Untitled carousel.opencarousel.json');
     assert.ok(existsSync(file));
     assert.match(readFileSync(file, 'utf8'), /Saved/);
     await page.goto(url);
     await page.until(() => document.documentElement.dataset.ready === 'true', 'the reload');
     assert.equal((await project()).elements[0].runs[0].t, 'Saved');
-    await page.until(() => window.openscroll.library.items.length > 5 && window.openscroll.library.items.every((i) => i.ready), 'the library');
+    await page.until(() => window.opencarousel.library.items.length > 5 && window.opencarousel.library.items.every((i) => i.ready), 'the library');
   });
 
   await test('export', async () => {
@@ -331,10 +331,10 @@ try {
       { make: 'text', box: { x: 900, y: 600, w: 10 }, arg: 'across the edge', style: { size: 120, color: '#ffffff' } },
     ]);
     const done = await page.eval(async () => {
-      const { runExport, store } = window.openscroll;
+      const { runExport, store } = window.opencarousel;
       return runExport(store.project, store.name, { reveal: false });
     });
-    const out = join(folder, 'OpenScroll Exports');
+    const out = join(folder, 'OpenCarousel Exports');
     const [dir] = readdirSync(out).filter((n) => !n.startsWith('.'));
     assert.deepEqual(readdirSync(join(out, dir)).sort(), ['01.jpg', '02.mp4', '03.mp4'], JSON.stringify(done));
     const probe = (f) => execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v', '-show_entries', 'stream=codec_name,width,height,r_frame_rate,pix_fmt', '-of', 'csv=p=0', join(out, dir, f)]).toString().trim();
@@ -351,7 +351,7 @@ try {
       '-r', '30', '-c:v', 'libx264', '-crf', '4', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', clip);
     ff('-i', clip, '-frames:v', '1', '-vf', `${EXACT},format=rgb24`, '-update', '1', join(folder, 'Photos/still.png'));
     await page.eval(async () => { await (await import('/js/media.js')).rescan(); });
-    await page.until(() => ['Clips/still.mp4', 'Photos/still.png'].every((p) => window.openscroll.library.byPath.get(p)?.ready), 'the still');
+    await page.until(() => ['Clips/still.mp4', 'Photos/still.png'].every((p) => window.opencarousel.library.byPath.get(p)?.ready), 'the still');
     const looks = [
       { box: { x: 0, y: 0, w: 1080, h: 1350 } },
       { box: { x: 500, y: 100, w: 1300, h: 1000 }, crop: { zoom: 1.4, x: 0.3, y: 0.7, rot: 0, flipX: true, flipY: false } },
@@ -373,14 +373,14 @@ try {
         { make: 'text', box: { x: 80, y: 1000, w: 10 }, arg: 'on top', style: { size: 200, color: '#ffffff' } },
         ...(glass ? glassy : []),
       ];
-      const clear = () => page.eval(() => window.openscroll.edit((p) => { p.elements = []; }));
+      const clear = () => page.eval(() => window.opencarousel.edit((p) => { p.elements = []; }));
       await clear();
       await add(scene('Photos/still.png'));
       const slides = [0, 1].filter((i) => look.box.x + look.box.w > i * 1080);
       const wanted = [];
       for (const i of slides) {
         wanted.push(Buffer.from(await page.eval(async (i) => {
-          const c = await window.openscroll.renderSlide(window.openscroll.store.project, i);
+          const c = await window.opencarousel.renderSlide(window.opencarousel.store.project, i);
           const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
           let s = '';
           for (let k = 0; k < d.length; k += 32768) s += String.fromCharCode(...d.subarray(k, k + 32768));
@@ -389,7 +389,7 @@ try {
       }
       await clear();
       await add(scene('Clips/still.mp4'));
-      const { folder: out } = await page.eval(() => window.openscroll.runExport(window.openscroll.store.project, window.openscroll.store.name, { reveal: false }));
+      const { folder: out } = await page.eval(() => window.opencarousel.runExport(window.opencarousel.store.project, window.opencarousel.store.name, { reveal: false }));
       for (const i of slides) {
         const got = ff('-ss', '1', '-i', join(out, `0${i + 1}.mp4`), '-frames:v', '1', '-vf', `${EXACT},format=rgba`, '-f', 'rawvideo', '-');
         let sum = 0;

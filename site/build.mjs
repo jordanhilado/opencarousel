@@ -18,7 +18,7 @@ export const out = join(root, 'dist');
 const DESCRIPTION = 'Design seamless Instagram carousels in your browser. Your photos and clips never leave your computer.';
 const SMALL_SCREEN = `<div id="small-screen">
     <img src="/icon.svg" alt="" width="44" height="44">
-    <h1>OpenScroll needs more room</h1>
+    <h1>OpenCarousel needs more room</h1>
     <p>The editor is made for a computer screen. Open this page on a laptop or desktop, or make the window wider.</p>
     <a href="/">Back to the start page</a>
   </div>
@@ -36,7 +36,7 @@ export function build() {
   // The editor moves to /app/. Its files keep their absolute paths.
   let page = readFileSync(join(out, 'index.html'), 'utf8');
   rmSync(join(out, 'index.html'));
-  page = replaceOnce(page, '<title>OpenScroll</title>', `<title>OpenScroll</title>\n  <meta name="description" content="${DESCRIPTION}">`);
+  page = replaceOnce(page, '<title>OpenCarousel</title>', `<title>OpenCarousel</title>\n  <meta name="description" content="${DESCRIPTION}">`);
   page = replaceOnce(page, '<link rel="stylesheet" href="/style.css">', '<link rel="stylesheet" href="/style.css">\n  <link rel="stylesheet" href="/hosted.css">');
   page = replaceOnce(page, '<noscript>', `${SMALL_SCREEN}<noscript>`);
   mkdirSync(join(out, 'app'));

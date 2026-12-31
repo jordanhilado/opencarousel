@@ -93,7 +93,7 @@ pub fn router(app: Arc<App>) -> Router {
 
 // ---------------------------------------------------------------- security
 
-/// Only pages served by OpenScroll itself may talk to it. Checking `Host`
+/// Only pages served by OpenCarousel itself may talk to it. Checking `Host`
 /// defeats DNS rebinding; checking `Origin` and `Sec-Fetch-Site` stops other
 /// websites from using the API behind the user's back.
 async fn guard(request: Request, next: Next) -> Response {

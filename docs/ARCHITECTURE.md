@@ -1,4 +1,4 @@
-# How OpenScroll works
+# How OpenCarousel works
 
 One Rust binary serves a web editor on `127.0.0.1`. The browser draws, the server does what a browser can't:
 scan folders, make previews, save files and run ffmpeg.
@@ -9,7 +9,7 @@ scan folders, make previews, save files and run ffmpeg.
 | --- | --- |
 | `main.rs` | Arguments, start-up, shutdown |
 | `server.rs` | Routes, the guard against other websites, range requests |
-| `library.rs` | Scans the folder and fills `.openscroll-cache/` in parallel |
+| `library.rs` | Scans the folder and fills `.opencarousel-cache/` in parallel |
 | `photo.rs` | Reads photo headers, makes thumbnails and previews, trims transparent PNGs |
 | `ffmpeg.rs` | Finds and runs ffmpeg and ffprobe. Nothing else starts them, apart from HEIC conversion. |
 | `filtergraph.rs` | Turns a description of a video slide into ffmpeg arguments. Pure, with snapshot tests. |

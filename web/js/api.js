@@ -7,7 +7,7 @@ async function request(url, options = {}) {
     response = await fetch(url, options);
   } catch (e) {
     if (e.name === 'AbortError') throw e;
-    throw new Error('OpenScroll isn’t responding. Is it still running in the terminal?');
+    throw new Error('OpenCarousel isn’t responding. Is it still running in the terminal?');
   }
   if (!response.ok) {
     const body = await response.json().catch(() => null);
