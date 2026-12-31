@@ -134,7 +134,7 @@ export async function readVideo(file) {
       ctx.drawImage(video, i * tile, 0, tile, STRIP_HEIGHT);
     }
 
-    const meta = { width, height, duration, fps: 30, rotation: 0, audio: false, hdr: false, ...await probe(file) };
+    const meta = { width, height, duration, fps: 30, rotation: 0, audio: false, hdr: false, ...await probe(file, duration) };
     return { meta, thumb: made.thumb, preview: made.preview, strip: await toBlob(strip, 'image/jpeg', 0.8) };
   } finally {
     video.removeAttribute('src');
@@ -143,8 +143,29 @@ export async function readVideo(file) {
   }
 }
 
+/**
+ * When the picture ends. A file lasts as long as its longest track, and phones
+ * record sound for a moment longer: looped, that is a frozen last frame.
+ */
+const pictureEnd = async (track, duration) => {
+  const end = await track.computeDuration().catch(() => 0);
+  return end > 0 ? Math.min(end, duration) : duration;
+};
+
+/** The same for a clip that was added before this was measured. */
+export async function pictureLength(file, duration) {
+  const { ALL_FORMATS, BlobSource, Input } = await import('./vendor/mediabunny.js');
+  const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
+  try {
+    const track = await input.getPrimaryVideoTrack();
+    return track ? await pictureEnd(track, duration) : duration;
+  } finally {
+    input.dispose();
+  }
+}
+
 /** What only the container knows, and whether the clip can be exported here. */
-async function probe(file) {
+async function probe(file, duration) {
   const { ALL_FORMATS, BlobSource, Input } = await import('./vendor/mediabunny.js');
   const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
   try {
@@ -157,6 +178,8 @@ async function probe(file) {
     const sound = await input.getPrimaryAudioTrack();
     const stats = await track.computePacketStats(60).catch(() => null);
     return {
+      duration: await pictureEnd(track, duration),
+      measured: true,
       audio: !!sound,
       hdr: await track.hasHighDynamicRange().catch(() => false),
       fps: stats?.averagePacketRate || 30,

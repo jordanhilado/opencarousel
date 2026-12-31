@@ -23,7 +23,9 @@ Open [opencarousel.pages.dev](https://opencarousel.pages.dev), add photos and cl
 
 - Projects stay in that browser. Clearing the site's data removes them, and a private window keeps nothing.
   “Save a copy” in the projects menu makes one file with everything in it, as a backup or for another browser.
-- Slides with a clip need Chrome or Edge on a computer. Slides with only photos export anywhere.
+- Slides with a clip need Chrome, Edge or Safari on a computer. Slides with only photos export anywhere.
+- On a Mac, Safari takes photos and videos dragged straight out of the Photos app. Chrome and Edge get only a still
+  picture of a video from Photos, so there, drag the video to a folder first.
 - HEIC photos from an iPhone work in every browser. All but Safari keep them as JPEGs.
 
 ## Host it yourself

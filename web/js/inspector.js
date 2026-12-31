@@ -13,7 +13,7 @@ import { icon } from './icons.js';
 import { textStyleFrom } from './layouts.js';
 import { adjustedSurface, library, makeCanvas, previewSurface } from './media.js';
 import { newGlass } from './glass.js';
-import { heightOf, nameOf, newCrop, newTextBackground, softShadow } from './model.js';
+import { emptyFrame, heightOf, nameOf, newCrop, newTextBackground, softShadow } from './model.js';
 import { currentTime, isPlaying, play, refresh, scrub, stop } from './playback.js';
 import { fitTextBox } from './richtext.js';
 import { saveNamed } from './sidebar.js';
@@ -195,7 +195,7 @@ function mediaSections(els, one) {
   const filled = els.filter((e) => e.src);
   const parts = [];
   if (one && !one.src) {
-    parts.push(section(null, h('p.hint', {}, 'An empty frame. Drop a photo or video on it, or click one in the library.')));
+    parts.push(section(null, h('p.hint', {}, 'An empty frame. Drop a photo or video on it, or click one in the library. Press Delete to remove it.')));
   }
   if (one?.src && !library.byPath.get(one.src) && !library.busy) {
     parts.push(section(null, h('p.hint.warn', {}, `“${one.src}” is no longer in the folder. Drop another file on the frame to replace it.`)));
@@ -240,7 +240,7 @@ function mediaSections(els, one) {
       one.crop = newCrop();
       commit();
     }), button('Empty frame', () => {
-      for (const e of current()) Object.assign(e, { src: null, kind: 'photo', video: null, crop: newCrop() });
+      current().forEach(emptyFrame);
       commit();
     }))));
   if (filled.length) parts.push(adjustSection(filled));
@@ -325,12 +325,44 @@ function videoSection(one) {
 }
 
 const stamp = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
+// Frames in the filmstrip, side by side in one picture.
+const STRIP_FRAMES = 12;
+
+/**
+ * The filmstrip under the trimmer. Its frames keep their shape, so only as
+ * many are shown as fit: squeezed into slivers, nobody can tell what is in them.
+ */
+function filmstrip(item, track) {
+  const film = h('canvas.strip');
+  const sheet = new Image();
+  const paint = () => {
+    const [w, ht] = [track.clientWidth, track.clientHeight];
+    if (!w || !ht || !sheet.naturalWidth) return;
+    Object.assign(film, { width: Math.round(w * devicePixelRatio), height: Math.round(ht * devicePixelRatio) });
+    const [tw, th] = [sheet.naturalWidth / STRIP_FRAMES, sheet.naturalHeight];
+    const n = clamp(Math.round(w / ((ht * tw) / th)), 3, STRIP_FRAMES);
+    const cw = film.width / n;
+    const k = Math.max(cw / tw, film.height / th);
+    const [sw, sh] = [cw / k, film.height / k];
+    const ctx = film.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    for (let i = 0; i < n; i++) {
+      // Each shows the moment at its left edge.
+      const from = Math.floor((i * STRIP_FRAMES) / n);
+      ctx.drawImage(sheet, from * tw + (tw - sw) / 2, (th - sh) / 2, sw, sh, i * cw, 0, cw, film.height);
+    }
+  };
+  sheet.onload = paint;
+  sheet.src = mediaUrl(item, 'strip');
+  new ResizeObserver(paint).observe(track);
+  return film;
+}
+
 const shortest = (el) => Math.min(0.2, (el.video.end - el.video.start) || 0.2);
 
 function trimmer(item) {
   const find = () => current((e) => e.kind === 'video')[0];
   const D = item.duration;
-  const strip = h('div.strip', { style: { backgroundImage: `url("${mediaUrl(item, 'strip')}")` } });
   const before = h('div.shade');
   const after = h('div.shade.after');
   const handle = (side, label) => h(`div.trim.${side}`, { tabIndex: 0, role: 'slider', 'aria-label': label });
@@ -338,7 +370,8 @@ function trimmer(item) {
   const end = handle('end', 'End');
   const head = h('div.playhead');
   const poster = h('div.poster-mark', { title: 'Poster frame' });
-  const track = h('div.trimmer', {}, strip, before, after, poster, start, end, head);
+  const track = h('div.trimmer', {}, before, after, poster, start, end, head);
+  track.prepend(filmstrip(item, track));
   const times = h('div.times');
   const playButton = iconButton('play', 'Play or pause', () => {
     const el = find();
@@ -350,6 +383,7 @@ function trimmer(item) {
   const set = (side, t) => {
     const el = find();
     const v = el.video;
+    v.end = Math.min(v.end, D);
     const gap = shortest(el);
     if (side === 'start') v.start = clamp(t, 0, v.end - gap);
     else v.end = clamp(t, v.start + gap, D);
@@ -360,9 +394,12 @@ function trimmer(item) {
   track.onpointerdown = (e) => {
     track.setPointerCapture(e.pointerId);
     const side = e.target === start ? 'start' : e.target === end ? 'end' : null;
+    // Where the handle was caught, so that a click on it moves nothing.
+    const caught = e.target.getBoundingClientRect();
+    const grab = side ? e.clientX - (side === 'start' ? caught.right : caught.left) : 0;
     const move = (ev) => {
       const r = track.getBoundingClientRect();
-      const t = clamp((ev.clientX - r.left) / r.width, 0, 1) * D;
+      const t = clamp((ev.clientX - grab - r.left) / r.width, 0, 1) * D;
       if (side) set(side, t);
       else scrub(find(), clamp(t, 0, D - 0.04));
       el2.sync();
@@ -395,7 +432,8 @@ function trimmer(item) {
   el2.sync = () => {
     const el = find();
     if (!el) return;
-    const { start: a, end: b, speed, poster: p } = el.video;
+    const { start: a, speed, poster: p } = el.video;
+    const b = Math.min(el.video.end, D);
     const pct = (t) => `${(t / D) * 100}%`;
     before.style.width = pct(a);
     after.style.left = pct(b);

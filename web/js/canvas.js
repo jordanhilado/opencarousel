@@ -850,6 +850,8 @@ export function initCanvas(h) {
 
   on('change', () => {
     if (crop && !cropping()?.src) crop = null;
+    // A clip that was deleted, emptied or swapped for a photo has nothing left to play.
+    forgetExcept(new Set(store.project.elements.filter(isVideo).map((el) => el.id)));
     invalidate();
   });
   on('draw', invalidate);

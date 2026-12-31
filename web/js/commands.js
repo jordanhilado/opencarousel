@@ -20,11 +20,15 @@ export function addElements(elements, { selectThem = true } = {}) {
   commit();
 }
 
+/** Deletes the selection. A layout's frame gives up its picture first, so that another can go in its place. */
 export function removeSelected() {
-  const gone = new Set(selected().filter((e) => !e.lock).map((e) => e.id));
-  if (!gone.size) return;
+  const els = selected().filter((e) => !e.lock);
+  if (!els.length) return;
+  const kept = els.filter((e) => e.type === 'media' && e.slot && e.src);
+  kept.forEach(model.emptyFrame);
+  const gone = new Set(els.filter((e) => !kept.includes(e)).map((e) => e.id));
   store.project.elements = store.project.elements.filter((e) => !gone.has(e.id));
-  select([]);
+  select(kept.map((e) => e.id), { single: true });
   commit();
 }
 

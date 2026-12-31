@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Built-in layouts and text presets, and reusable templates.
 
-import { media, shape, text, cloneElements, clone, heightOf, newSlide, normalizeElement, slideOf, softShadow, W } from './model.js';
+import { media, shape, text, cloneElements, clone, FORMATS, heightOf, newSlide, normalizeElement, slideOf, softShadow, W } from './model.js';
 import { bounds, union } from './geometry.js';
 
 // Frames as [x, y, w, h, options], in slides across and fractions of the height.
@@ -34,7 +34,26 @@ export const buildLayout = (layout) => (H) => layout.frames.map(([x, y, w, h, o 
   ...media({ x: x * W, y: y * H, w: w * W, h: h * H, rot: o.rot ?? 0 }),
   mask: o.mask ?? 'rect',
   shadow: o.shadow ? softShadow() : null,
+  slot: true,
 }));
+
+/**
+ * Projects from before frames were marked: a picture that sits exactly where a
+ * layout puts one is in a frame. Takes and returns a document as it was saved.
+ */
+export function markSlots(data) {
+  const H = FORMATS[data?.format]?.h;
+  if (!H || !Array.isArray(data.elements)) return data;
+  const near = (a, b) => Math.abs(a - b) < 0.002;
+  const places = LAYOUTS.flatMap((l) => l.frames);
+  for (const el of data.elements) {
+    if (el?.type !== 'media' || el.slot !== undefined || !el.src) continue;
+    const [x, y, w, h] = [el.x / W, el.y / H, el.w / W, el.h / H];
+    el.slot = places.some(([fx, fy, fw, fh, o = {}]) =>
+      near(x - Math.floor(x + 0.001), fx % 1) && near(y, fy) && near(w, fw) && near(h, fh) && near(el.rot ?? 0, o.rot ?? 0));
+  }
+  return data;
+}
 
 export const TEXT_PRESETS = [
   ['Big title', (H) => [text({ x: 60, y: H - 360 }, 'Big title', { font: 'Anton', size: 220, weight: 400, color: '#ffffff' }, { leading: 1.05 })]],
@@ -64,7 +83,7 @@ export const darkFade = (angle, alpha = 0.7) => ({ type: 'gradient', from: '#000
 
 // --------------------------------------------------------------- templates
 
-const emptied = (el) => (el.type === 'media' ? { ...el, src: null, kind: 'photo', video: null, name: '' } : el);
+const emptied = (el) => (el.type === 'media' ? { ...el, src: null, kind: 'photo', video: null, name: '', slot: true } : el);
 
 /** Photos and videos become empty frames; text, shapes and stickers stay. */
 export function templateFrom(project, elements, whole) {

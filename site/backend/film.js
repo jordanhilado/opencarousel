@@ -155,9 +155,21 @@ function slice(buffer, from, to) {
 }
 
 /** One pass of a clip's sound: trimmed, in stereo, at the clip's speed and its own pitch. */
+/**
+ * The sound to export. Phones store spatial sound next to the stereo that every
+ * browser can decode, and the main track may be the one that can't be.
+ */
+async function soundTrack(input) {
+  const main = await input.getPrimaryAudioTrack();
+  for (const track of [main, ...await input.getAudioTracks()]) {
+    if (track && await track.canDecode()) return track;
+  }
+  return null;
+}
+
 async function passOf(clip, fps) {
-  const track = await clip.input.getPrimaryAudioTrack();
-  if (!track || !(await track.canDecode())) return null;
+  const track = await soundTrack(clip.input);
+  if (!track) return null;
   let rate = 0;
   let channels;
   for await (const { buffer, timestamp } of new AudioBufferSink(track).buffers(clip.start, clip.end)) {
