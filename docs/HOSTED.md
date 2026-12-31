@@ -29,6 +29,7 @@ site has. Run `node site/build.mjs` again after changing a file; the server read
 | `site/public/` | `dist/` | The landing page, `_headers`, `404.html`, the sample photos ([credits](../site/public/samples/CREDITS.md)) and a few styles for the editor. |
 | `docs/images/editor-web.png`, `strip.jpg`, `share.jpg` | `dist/images/` | The landing page's picture of the editor, the photos of its carousel, and the picture a shared link shows. `node site/screenshot.mjs` retakes them all. |
 | `config/limits.json` | `dist/limits.json` | Instagram's limits. |
+| `CHANGELOG.md` | in `dist/index.html` | The landing page's version and its list of changes, written into the page by `site/changelog.mjs`. |
 
 The editor's own files are not changed and keep their paths (`/js/app.js`, `/style.css`, `/fonts/…`).
 

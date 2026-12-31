@@ -10,6 +10,7 @@
 import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { changes } from './changelog.mjs';
 
 const site = dirname(fileURLToPath(import.meta.url));
 const root = join(site, '..');
@@ -64,8 +65,15 @@ export function build() {
   }
 
   cpSync(join(site, 'public'), out, { recursive: true });
+  // The landing page says which version this is and what changed, as CHANGELOG.md has it.
+  const log = changes(readFileSync(join(root, 'CHANGELOG.md'), 'utf8'));
+  const cargo = readFileSync(join(root, 'Cargo.toml'), 'utf8').match(/^version = "(.+)"$/m)[1];
+  if (cargo !== log.version) throw new Error(`Cargo.toml says version ${cargo}, and the newest in CHANGELOG.md is ${log.version}`);
   const landing = join(out, 'index.html');
-  writeFileSync(landing, replaceOnce(readFileSync(landing, 'utf8'), '<!-- share -->', share('/')));
+  let start = replaceOnce(readFileSync(landing, 'utf8'), '<!-- share -->', share('/'));
+  start = replaceOnce(start, '<!-- version -->', log.now);
+  start = replaceOnce(start, '<!-- changes -->', log.list);
+  writeFileSync(landing, start);
   mkdirSync(join(out, 'images'));
   cpSync(join(root, 'docs/images/editor-web.png'), join(out, 'images/editor.png'));
   for (const picture of ['strip.jpg', 'share.jpg']) cpSync(join(root, 'docs/images', picture), join(out, 'images', picture));

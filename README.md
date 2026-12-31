@@ -84,7 +84,8 @@ mostly in Chrome.
 ## Contribute
 
 Bug reports, ideas and code are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) gets you started, and
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how it works.
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how it works. What changed in each version is in
+[CHANGELOG.md](CHANGELOG.md), which the website shows on its start page.
 
 ## Licence
 

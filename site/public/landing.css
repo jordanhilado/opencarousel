@@ -57,6 +57,7 @@ p { text-wrap: pretty; }
 .lead { font-size: clamp(1.06rem, 1.5vw, 1.24rem); line-height: 1.5; color: #cfd2d5; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; }
 .small-screen { display: none; color: var(--dim); font-size: 0.92rem; }
+.now { color: var(--dim); font-size: 0.92rem; font-variant-numeric: tabular-nums; }
 
 /* The strip: five slides that are one picture. */
 /* --p is the slide the phone shows, 0 to 4, gliding between them. --gap is the space between slides. */
@@ -135,7 +136,8 @@ p { text-wrap: pretty; }
 .hero-head .words { align-self: center; }
 .hero-head .lead { max-width: 34rem; margin-top: clamp(20px, 2.6vw, 32px); }
 .hero-head .actions { margin-top: 26px; }
-.hero-head .small-screen { margin-top: 18px; }
+.hero-head .now { margin-top: 18px; }
+.hero-head .small-screen { margin-top: 10px; }
 
 .hero { --swipe: 12s; --phone-w: clamp(214px, 21vw, 268px); --phone-x: calc(100% - var(--phone-w) / 2); --demo-gap: clamp(34px, 3.6vw, 52px); --pause-h: 44px; animation: view var(--swipe) infinite; }
 /* The strip below is trimmed to whole pixels a slide; the phone moves in by the same, so the line meets its middle. */
@@ -266,6 +268,31 @@ tbody th { width: 24%; color: var(--dim); font-weight: 450; }
 td { width: 38%; }
 .after { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; margin-top: 32px; }
 
+/* -------------------------------------------------------------- changes */
+
+/* One row a version, in the columns of the list of features above. The newest is open. */
+.log { margin-top: clamp(32px, 4vw, 52px); border-bottom: 1px solid var(--line); }
+.log details { border-top: 1px solid var(--line); }
+.log summary, .log .kind { display: grid; grid-template-columns: 13rem minmax(0, 46rem) 1fr; gap: 6px 32px; }
+.log summary { align-items: baseline; padding-block: 18px; list-style: none; cursor: pointer; }
+.log summary::-webkit-details-marker { display: none; }
+.log summary::after { content: ""; justify-self: end; align-self: center; width: 9px; height: 9px; margin: 0 4px 4px 0; border: solid var(--dim); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform 0.2s; }
+.log details[open] summary::after { margin-bottom: -4px; transform: rotate(225deg); }
+.log summary:hover::after { border-color: var(--text); }
+.log .which { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; font-variant-numeric: tabular-nums; }
+.log .which b { font-weight: 650; }
+.log time { color: var(--dim); font-size: 0.92rem; }
+.log .gist { color: #cfd2d5; }
+.log details[open] .gist { color: var(--text); }
+.log .kind { padding-bottom: 20px; }
+.log h3 { padding-top: 3px; color: var(--dim); font-size: 0.82rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.log ul { list-style: none; color: #c3c7cb; font-size: 0.96rem; }
+.log li { position: relative; padding-left: 18px; }
+.log li + li { margin-top: 8px; }
+.log li::before { content: ""; position: absolute; left: 0; top: 0.72em; width: 8px; height: 1px; background: var(--dim); }
+.log code { font: 0.9em ui-monospace, SFMono-Regular, Menlo, monospace; }
+.older { margin-top: 18px; color: var(--dim); font-size: 0.94rem; }
+
 /* --------------------------------------------------------------- footer */
 
 footer { padding-block: 34px 48px; border-top: 1px solid var(--line); color: var(--dim); font-size: 0.9rem; }
@@ -286,6 +313,11 @@ footer p:first-child { margin-right: auto; }
   .steps li::before { font-size: 3.2rem; }
   .split { grid-template-columns: 1fr; }
   .spec div { grid-template-columns: 1fr; }
+  .log summary { grid-template-columns: minmax(0, 1fr) auto; }
+  .log .which { grid-column: 1; }
+  .log .gist { grid-area: 2 / 1; }
+  .log summary::after { grid-area: 1 / 2; }
+  .log .kind { grid-template-columns: 1fr; }
 }
 
 /* On a phone the strip is swiped, as the carousel will be. */
@@ -312,5 +344,5 @@ footer p:first-child { margin-right: auto; }
 @media (prefers-reduced-motion: reduce) {
   .hero, .demo, .track, .finger, .feed-counter b, .feed-dots i::after, .strip .num::after { animation: none; }
   .pause { display: none; }
-  .demo, .pane, .view, .strip .file, .strip li::before { transition: none; }
+  .demo, .pane, .view, .strip .file, .strip li::before, .log summary::after { transition: none; }
 }

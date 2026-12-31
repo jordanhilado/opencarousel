@@ -1,6 +1,6 @@
 [package]
 name = "opencarousel"
-version = "0.1.0"
+version = "0.5.1"
 edition = "2021"
 rust-version = "1.88"
 description = "Fast, local-first desktop editor for seamless Instagram carousels that mix photos, video and text"
