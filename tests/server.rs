@@ -2,7 +2,7 @@
 //! The HTTP API against real folders, and exports against the real ffmpeg.
 //!
 //! Tests that need ffmpeg pass without doing anything when it isn't installed,
-//! unless `OPENSCROLL_REQUIRE_FFMPEG` is set, as it is in CI.
+//! unless `OPENCAROUSEL_REQUIRE_FFMPEG` is set, as it is in CI.
 
 use std::{fs, path::Path, process::Command, sync::Arc};
 
@@ -13,7 +13,7 @@ use axum::{
 };
 use http_body_util::BodyExt;
 use image::{Rgb, RgbImage, Rgba, RgbaImage};
-use openscroll::{server, App};
+use opencarousel::{server, App};
 use serde_json::{json, Value};
 use tempfile::TempDir;
 use tower::ServiceExt;
@@ -122,7 +122,7 @@ async fn scans_recursively_and_skips_what_it_should() {
         photo(&d.join("deep/er/b.PNG"), 40, 30);
         photo(&d.join(".hidden/c.jpg"), 40, 30);
         photo(&d.join("My.photoslibrary/d.jpg"), 40, 30);
-        photo(&d.join("OpenScroll Exports/Trip 001/01.jpg"), 40, 30);
+        photo(&d.join("OpenCarousel Exports/Trip 001/01.jpg"), 40, 30);
         fs::write(d.join("notes.txt"), "no").unwrap();
         fs::write(d.join("broken.jpg"), "not a photo").unwrap();
     });
@@ -154,7 +154,7 @@ async fn cache_is_reused_and_follows_changes() {
     let small = image::load_from_memory(&thumb.body).unwrap();
     assert!(small.width().min(small.height()) < 500);
 
-    let cache = f.dir.path().join(".openscroll-cache");
+    let cache = f.dir.path().join(".opencarousel-cache");
     let before = files(&cache);
     let again = App::new(f.dir.path()).unwrap();
     again.library.scan(None);
@@ -216,7 +216,7 @@ async fn paths_outside_the_folder_are_unreachable() {
         format!("%2E%2E/{name}/secret.jpg"),
         outside.path().join("secret.jpg").display().to_string(),
         "link/secret.jpg".into(),
-        ".openscroll-cache/index.json".into(),
+        ".opencarousel-cache/index.json".into(),
     ] {
         for variant in ["original", "preview", "thumb"] {
             let reply = f.get(&format!("/api/media/{variant}?path={path}")).await;
@@ -306,7 +306,7 @@ async fn projects_round_trip() {
         .is_success());
     assert_eq!(f.get(name).await.json(), doc);
     assert_eq!(f.get("/api/projects").await.json()[0]["name"], "Mein Projekt");
-    assert!(f.dir.path().join("Mein Projekt.openscroll.json").exists());
+    assert!(f.dir.path().join("Mein Projekt.opencarousel.json").exists());
     assert!(f
         .call(Method::POST, name, json!({"to": "Trip"}).to_string())
         .await
@@ -336,7 +336,7 @@ fn ffmpeg(args: &[&str]) -> Vec<u8> {
 fn have_ffmpeg() -> bool {
     let found = Command::new("ffmpeg").arg("-version").output().is_ok();
     assert!(
-        found || std::env::var_os("OPENSCROLL_REQUIRE_FFMPEG").is_none(),
+        found || std::env::var_os("OPENCAROUSEL_REQUIRE_FFMPEG").is_none(),
         "ffmpeg is required here"
     );
     found
@@ -520,7 +520,7 @@ async fn exports_trims_loops_masks_and_mixes() {
     .await;
     assert_color(colors(&out, left, &[1.3])[0], [0, 255, 0]);
     assert_eq!(
-        files(&f.dir.path().join("OpenScroll Exports")),
+        files(&f.dir.path().join("OpenCarousel Exports")),
         ["Trip 001", "Trip 002", "Trip 003"]
     );
 }
@@ -583,7 +583,7 @@ async fn cancelling_an_encode_leaves_nothing_behind() {
         .status
         .is_success());
     assert!(encoding.await.unwrap().is_err());
-    assert!(files(&f.dir.path().join("OpenScroll Exports")).is_empty());
+    assert!(files(&f.dir.path().join("OpenCarousel Exports")).is_empty());
 }
 
 #[tokio::test(flavor = "multi_thread")]

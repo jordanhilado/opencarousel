@@ -5,5 +5,5 @@ body:
   - type: textarea
     attributes:
       label: What would you like to do?
-      description: Describe the carousel you're trying to make, and where OpenScroll gets in the way.
+      description: Describe the carousel you're trying to make, and where OpenCarousel gets in the way.
     validations: { required: true }

@@ -19,7 +19,7 @@ import { editing, editSelectedText, mountTextEditor, stopEditing } from './texte
 import { ask, button, confirmDialog, dialog, h, iconButton, keys, menu, report } from './ui.js';
 
 let status = { limits: {} };
-const LAST = () => `openscroll.last.${status.folder}`;
+const LAST = () => `opencarousel.last.${status.folder}`;
 
 // ---------------------------------------------------------------- projects
 
@@ -122,7 +122,7 @@ function topbar() {
     canvas.zoomToFit();
   } }, Object.entries(FORMATS).map(([id, f]) => h('option', { value: id }, f.label)));
   document.getElementById('topbar').append(
-    h('img', { src: '/icon.svg', alt: 'OpenScroll', width: 24, height: 24 }),
+    h('img', { src: '/icon.svg', alt: 'OpenCarousel', width: 24, height: 24 }),
     h('button.project', { type: 'button', title: 'Projects', onclick: (e) => projectMenu(e.currentTarget).catch(report) }, name, h('i.caret')),
     saved, undoButton, redoButton, format,
     h('div.spacer'),
@@ -141,7 +141,7 @@ function topbar() {
     redoButton.disabled = !canRedo();
     format.value = store.project.format;
     name.textContent = store.name;
-    document.title = `${store.name} – OpenScroll`;
+    document.title = `${store.name} – OpenCarousel`;
   };
   on('change', sync);
   on('open', sync);
@@ -356,7 +356,7 @@ const clipboardFor = (e) => !e.target.closest?.('input, textarea, dialog');
 start().catch(report);
 
 // For the smoke test, and for scripting from the browser's console.
-window.openscroll = {
+window.opencarousel = {
   store, canvas, commands: cmd, library, edit, select, commit, undo, redo, save, anyPlaying,
   renderSlide, describeVideoSlide, runExport, openProject,
 };

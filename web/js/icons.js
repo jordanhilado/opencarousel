@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Line icons on a 16 px grid, drawn for OpenScroll.
+// Line icons on a 16 px grid, drawn for OpenCarousel.
 
 const PATHS = {
   undo: 'M5 3 2 6l3 3M2.5 6H10a4 4 0 0 1 0 8H6',

@@ -3,7 +3,7 @@
 Please report vulnerabilities privately, with **Report a vulnerability** on the repository's Security tab, not in
 a public issue. You'll get an answer within a week. Only the latest release gets fixes.
 
-## What OpenScroll promises
+## What OpenCarousel promises
 
 - The server listens on `127.0.0.1` only. Requests from other websites are refused (`Host`, `Origin` and
   `Sec-Fetch-Site` are checked), and a content security policy keeps the page from loading anything remote.

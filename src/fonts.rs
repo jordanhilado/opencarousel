@@ -31,7 +31,7 @@ pub fn system() -> &'static [String] {
     })
 }
 
-/// Fonts in `OpenScroll Fonts/`. Files that don't parse are left out.
+/// Fonts in `OpenCarousel Fonts/`. Files that don't parse are left out.
 pub fn user(root: &Path) -> Vec<UserFont> {
     let mut fonts: Vec<_> = std::fs::read_dir(root.join(FONTS_DIR))
         .into_iter()

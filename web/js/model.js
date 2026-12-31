@@ -191,8 +191,8 @@ export function reorder(elements, ids, step) {
 
 /** Brings documents from disk into shape, so the rest of the app can trust them. */
 export function normalize(data) {
-  if (!data || !Array.isArray(data.slides) || !Array.isArray(data.elements)) throw new Error('This is not an OpenScroll project.');
-  if (data.version > VERSION) throw new Error('This project was made with a newer version of OpenScroll.');
+  if (!data || !Array.isArray(data.slides) || !Array.isArray(data.elements)) throw new Error('This is not an OpenCarousel project.');
+  if (data.version > VERSION) throw new Error('This project was made with a newer version of OpenCarousel.');
   const project = { ...newProject(1), ...data, version: VERSION };
   if (!FORMATS[project.format]) project.format = '4:5';
   project.slides = data.slides.length ? data.slides.map((s) => ({ ...newSlide(), ...s })) : [newSlide()];

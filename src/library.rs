@@ -3,7 +3,7 @@
 //!
 //! Scanning only reads headers and runs on background threads, so the window
 //! opens immediately and items appear as they are found. Everything learned is
-//! remembered in `.openscroll-cache/index.json`, keyed by path, size and
+//! remembered in `.opencarousel-cache/index.json`, keyed by path, size and
 //! modification time, so later starts don't touch the media at all.
 
 use std::{

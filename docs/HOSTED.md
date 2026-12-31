@@ -1,6 +1,6 @@
 # The hosted build
 
-OpenScroll also runs as a plain website, at [openscroll-app.pages.dev](https://openscroll-app.pages.dev): a landing
+OpenCarousel also runs as a plain website, at [opencarousel.pages.dev](https://opencarousel.pages.dev): a landing
 page at `/` and the editor at `/app/`. There is no server
 behind it. The browser does what the Rust program does on the desktop, and nothing a visitor adds leaves their
 computer. No account, no analytics, no cookies.
@@ -60,7 +60,7 @@ file, and static requests are not metered.
 4. Add the environment variable `NODE_VERSION` = `22`.
 
 Every push to `main` then publishes the site, and every pull request gets a preview address. This repository's own
-site is set up exactly so, as the project `openscroll-app`.
+site is set up exactly so, as the project `opencarousel`.
 
 To upload a build by hand to a project that already exists:
 

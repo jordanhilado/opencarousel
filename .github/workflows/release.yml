@@ -38,14 +38,14 @@ jobs:
         with: { name: notices }
       - name: Package
         run: |
-          dir="openscroll-${GITHUB_REF_NAME}-${{ matrix.name }}"
+          dir="opencarousel-${GITHUB_REF_NAME}-${{ matrix.name }}"
           mkdir -p "$dir/fonts"
           case "$RUNNER_OS" in
             macOS)
-              lipo -create -output "$dir/openscroll" target/*-apple-darwin/release/openscroll
-              codesign --force --sign - "$dir/openscroll" ;;
-            Windows) cp "target/${{ matrix.targets }}/release/openscroll.exe" "$dir/" ;;
-            *) cp "target/${{ matrix.targets }}/release/openscroll" "$dir/" ;;
+              lipo -create -output "$dir/opencarousel" target/*-apple-darwin/release/opencarousel
+              codesign --force --sign - "$dir/opencarousel" ;;
+            Windows) cp "target/${{ matrix.targets }}/release/opencarousel.exe" "$dir/" ;;
+            *) cp "target/${{ matrix.targets }}/release/opencarousel" "$dir/" ;;
           esac
           cp README.md CHANGELOG.md LICENSE-MIT LICENSE-APACHE THIRD_PARTY.html "$dir/"
           for f in web/fonts/*/OFL.txt; do cp "$f" "$dir/fonts/$(basename "$(dirname "$f")")-OFL.txt"; done
@@ -54,8 +54,8 @@ jobs:
         with:
           name: ${{ matrix.name }}
           path: |
-            openscroll-*.tar.gz
-            openscroll-*.zip
+            opencarousel-*.tar.gz
+            opencarousel-*.zip
 
   publish:
     needs: build
@@ -63,5 +63,5 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with: { pattern: "*-*", merge-multiple: true }
-      - run: gh release create "$GITHUB_REF_NAME" openscroll-*.tar.gz openscroll-*.zip --generate-notes --repo "$GITHUB_REPOSITORY"
+      - run: gh release create "$GITHUB_REF_NAME" opencarousel-*.tar.gz opencarousel-*.zip --generate-notes --repo "$GITHUB_REPOSITORY"
         env: { GH_TOKEN: "${{ github.token }}" }
